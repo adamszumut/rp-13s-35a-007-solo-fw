@@ -1,0 +1,120 @@
+# Felírás (flashelés) az RP-13S-35A-007 V1.1 BMS-re
+
+> ⚠️ **Olvasd végig, mielőtt bármit csinálsz.**
+> - Az első felírás **véglegesen és visszavonhatatlanul törli a gyári firmware-t** (az MCU
+>   olvasásvédett, a gyári FW-ről mentés nem készíthető). Utána az akku csak ezzel a FW-vel
+>   működik; a gyári funkciók (pl. a roller CAN-kézfogása) megszűnnek.
+> - A panelen **> 48 V DC** és nagy áram van. Zárlat tüzet okozhat. Szigetelt szerszám, rendes
+>   (forrasztott vagy krimpelt) bekötés; csipeszes, ráhelyezéses érintkezés tilos.
+> - A leírt lépéseket a szerző egy kiszerelt teszt-panelon igazolta, és a saját akkuján
+>   használja. Saját felelősségre.
+
+## 1. Mi kell
+| Eszköz | Megjegyzés |
+|---|---|
+| ST-Link V2 (eredeti vagy klón) | SWD |
+| STM32CubeProgrammer (CLI: `STM32_Programmer_CLI`) | önállóan vagy az STM32CubeCLT része |
+| A firmware | `bms_solo.hex` a GitHub Release-ből, vagy saját fordítás (`make`, STM32CubeCLT / arm-none-eabi-gcc) |
+| USB–UART adapter, **3,3 V-os** (opcionális) | a konzolhoz (§5) |
+
+## 2. A panel csatlakozói
+
+### 2.1 J2 — SWD (5 lyuk, az MCU mellett)
+| J2 | Jel | MCU-láb (LQFP48) | ST-Link |
+|---|---|---|---|
+| 1 | VBAT (I/O-referencia) | 1 | VTref / 3,3 V — lásd lent |
+| 2 | GND | — | GND |
+| 3 | NRST | 7 | NRST (RST) |
+| 4 | SWCLK | 37 (PA14) | SWCLK |
+| 5 | SWDIO | 34 (PA13) | SWDIO |
+
+- **Akkura szerelt panelen** az MCU a bq76940 REGOUT-járól kap 3,3 V-ot. Ilyenkor az ST-Link
+  **3,3 V-os kimenetét NE kösd rá** a J2/1-re (két táp ütközne). Eredeti ST-Linknél a J2/1 a
+  VTref bemenetre mehet; klón ST-Link V2-nél (nincs VTref) hagyd a J2/1-et bekötetlenül.
+- **Akku nélküli, kiszerelt panelen** (próbapad): az ST-Link 3,3 V-ja a J2/1-en át megtáplálja
+  az MCU-t (a bq ilyenkor nem működik — ez csak felíráshoz/teszthez jó).
+- **Élő akku mellett egyszerre csak egy USB-eszköz** legyen a PC-n (ST-Link VAGY UART-adapter),
+  különben földhurok alakulhat ki.
+
+### 2.2 J1 — I²C (3 láb, csak diagnosztika)
+J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bq76940 + gyorsulásmérő busza). A felíráshoz nem kell.
+
+### 2.3 Kommunikációs csatlakozó (a P+ mellett, szitázás szerint fentről lefelé)
+| Szitázás | Szerep | A bms_solo használja? |
+|---|---|---|
+| GPS_VCC / GPS_GND | külső modul tápja | nem |
+| CAN_L ×2 / CAN_H ×2 | CAN-busz (gyári roller-kommunikáció) | nem |
+| RX / TX | külső modul soros vonala | nem (a konzol NEM itt van, lásd §5) |
+| GPS_EN | külső modul engedélyezése | nem |
+| **Load_DEC** | terhelés-érzékelés („sense”), aktív alacsony | **igen: ébresztő** (PC15) |
+| Chg_Com | töltő-kommunikáció | nem |
+
+> A lábkiosztás a nyák szitázásából származik; bekötés előtt mérővel ellenőrizd.
+
+### 2.4 Teljesítmény- és cellacsatlakozók
+| Jelölés | Szerep |
+|---|---|
+| B− | a pakk mínusza (vastag) |
+| B0 … B13 | cellacsapok (13S; a bq VC9 és VC14 csatornája rövidre zárva) |
+| B+ | a pakk pluszja |
+| P− | kisütő kimenet (motor) |
+| C− | külön töltő-port |
+
+**Bekötési sorrend** (panel cseréjénél): 1. B−, 2. cellacsapok **alulról felfelé** (B0 → B13),
+3. B+. A töltőt csak ezután csatlakoztasd.
+
+## 3. Első felírás (a gyári FW törlése)
+1. Kösd be az ST-Linket a J2-re (§2.1). Az akku legyen ébren (pl. érintsd meg a kijelzőt).
+2. Ellenőrizd a kapcsolatot:
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR
+   ```
+   Várt kimenet: `Device ID : 0x448`, `Device name : STM32F07x`.
+   > Az MCU tokján **STM32L431CCT6** felirat van, de a szilícium **STM32F07x (Cortex-M0, 128 KB)**.
+   > Ez a panel ismert sajátossága; a FW az F072-re készült.
+3. **Olvasásvédelem feloldása — EZ TÖRLI A GYÁRI FW-T, VISSZAFORDÍTHATATLANUL:**
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
+   ```
+4. Felírás és ellenőrzés:
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   ```
+
+## 4. Frissítés (már a bms_solo fut rajta)
+Csak a 4. lépés kell:
+```
+STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+```
+Ha `Unable to get core ID` hibát kapsz, ellenőrizd a vezetékeket, és próbáld újra.
+
+Első indításkor a FW a külső SPI-flash 0. szektorába kiírja az új bq-paramétereket (ha a
+verziójuk változott), és `BOOT` eseményt ír a naplóba.
+
+## 5. UART-konzol bekötése (opcionális, csak olvasás)
+Az USART1 lábai (PA9/PA10) a panelen **nincsenek kivezetve** — vékony vezetéket kell forrasztani
+közvetlenül az MCU lábaira:
+
+| MCU-láb (LQFP48) | Jel | USB–UART adapter |
+|---|---|---|
+| 30 (PA9) | TX | RX |
+| 31 (PA10) | RX | TX |
+| GND (pl. J2/2) | GND | GND |
+
+- **Csak 3,3 V-os** adapter! 115200 baud, 8N1.
+- A konzol magától bekapcsol, ha az adapter rá van kötve (a nyugalmi HIGH szintet 2 s után
+  érzékeli). Parancsok és a kimenet leírása: [DOKUMENTACIO.md](DOKUMENTACIO.md) §8.
+
+## 6. Ellenőrzés felírás után
+1. A konzolon a `p` paranccsal: `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150
+   ocd_ma=35000 scd_ma=70000`.
+2. Az `s` paranccsal: 13 hihető cellafeszültség (3,0–4,2 V), `E=0`.
+3. Érintésre bekapcsol a kijelző a töltöttséggel.
+4. Kis terheléssel (pl. 1–2 A) a státuszsorban `MERIT` és negatív `I`.
+5. 30 s tétlenség után elalszik; pár perc múlva sincs `WDG ` a naplóban (`l`).
+
+## 7. A pakkhoz igazítandó értékek
+A FW egy **13S3P Samsung INR21700-50E** pakkra van beállítva (15 Ah, OCD 35 A). Más cellához
+vagy elrendezéshez a `src/config.c` (`cap_mah`, `rsense_uohm` stb.) és a `src/bqparam.c`
+(cellahatárok, OCD/SCD) alapértékeit kell átírni, majd újrafordítani. A shunt értékét
+(`rsense_uohm`, 1522 µΩ) egy ismert áramú terheléssel érdemes ellenőrizni.

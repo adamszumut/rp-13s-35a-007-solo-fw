@@ -1,0 +1,6 @@
+build/
+*.o
+*.elf
+*.map
+# a bms_debug bench-FW katalogusa (nem ennek a FW-nek a resze)
+FUNKCIOK.md
