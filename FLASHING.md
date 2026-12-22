@@ -112,7 +112,7 @@ MCU pins:
    scd_ma=70000`.
 2. Console `s`: 13 plausible cell voltages (3.0–4.2 V), `E=0`.
 3. A touch switches the display on with the state of charge.
-4. With a small load (1–2 A) the status line shows `MERIT` (discharging) and a negative `I`.
+4. With a small load (1–2 A) the status line shows `DISCHARGING` and a negative `I`.
 5. After 30 s idle it goes to sleep; a few minutes later there is still no `WDG ` in the log (`l`).
 
 ## 7. Values to adapt to your pack

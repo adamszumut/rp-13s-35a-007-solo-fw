@@ -19,8 +19,8 @@ static void put_i(long v) { if (v < 0) { uart_putc('-'); v = -v; } uart_u32((uin
 static void nl(void) { uart_puts("\r\n"); }
 
 static void help(void) {
-    uart_puts("bms_solo konzol (csak olvasas): h sugo | s statusz | p parameterek | "
-              "l naplo kiolvasas | c statusz-sor ki/be | g kijelzo-modul proba\r\n");
+    uart_puts("bms_solo console (read-only): h help | s status | p parameters | "
+              "l dump log | c status line on/off | g display-module probe\r\n");
 }
 
 void con_tick_1s(void) {
@@ -29,7 +29,7 @@ void con_tick_1s(void) {
         s_hi_cnt = hi ? s_hi_cnt + 1 : 0;
         if (s_hi_cnt >= 2) {                         /* adapter rakotve */
             uart_enable(1); s_lo_cnt = 0;
-            uart_puts("\r\n=== bms_solo UART (adapter erzekelve) ===\r\n");
+            uart_puts("\r\n=== bms_solo UART (adapter detected) ===\r\n");
             help();
         }
     } else {
@@ -41,8 +41,8 @@ void con_tick_1s(void) {
 int con_stream(void) { return uart_on() && s_stream; }
 
 static const char *state_name(int s) {
-    switch (s) { case CS_CHARGING: return "TOLT"; case CS_TOPBAL: return "TOPBAL";
-                 case CS_FULL: return "TELE"; default: return "-"; }
+    switch (s) { case CS_CHARGING: return "CHARGING"; case CS_TOPBAL: return "TOPBAL";
+                 case CS_FULL: return "FULL"; default: return "IDLE"; }
 }
 
 void con_status_line(void) {
@@ -60,7 +60,7 @@ void con_status_line(void) {
     uart_puts(" DSG="); uart_putc((fs & BQ_FET_DSG) ? '1' : '0');
     uart_puts(" CHG="); uart_putc((fs & BQ_FET_CHG) ? '1' : '0');
     uart_puts(" chg="); uart_puts(state_name(chg_state()));
-    uart_puts(chg_discharging() ? " MERIT" : "");
+    uart_puts(chg_discharging() ? " DISCHARGING" : "");
     uart_puts(" Q15="); uart_putc(q15_is_on() ? '1' : '0');
     uart_puts(" bal="); uart_hex32(chg_bal_mask());
     uart_puts(" MOD="); uart_putc(ui_module_present() ? '1' : '0');
@@ -72,11 +72,11 @@ void con_status_line(void) {
 /* 'g': kijelzo-modul proba nyersen (a PB14-hipotezis padon igazolasahoz) */
 static void probe(void) {
     int r = pwr_touch_probe();
-    uart_puts("PB14 proba: pull-down="); uart_putc((r & PWR_TP_LVL_PD) ? '1' : '0');
+    uart_puts("PB14 probe: pull-down="); uart_putc((r & PWR_TP_LVL_PD) ? '1' : '0');
     uart_puts(" pull-up=");              uart_putc((r & PWR_TP_LVL_PU) ? '1' : '0');
-    uart_puts(r == PWR_TP_LVL_PU ? "  -> LEBEG (nincs modul)"
-            : r == (PWR_TP_LVL_PD | PWR_TP_LVL_PU) ? "  -> hajtott HIGH (modul bent, nincs erintes)"
-            : r == 0 ? "  -> hajtott LOW (modul bent, erintes)" : "  -> ?? (PD=1 PU=0)");
+    uart_puts(r == PWR_TP_LVL_PU ? "  -> FLOATING (no module)"
+            : r == (PWR_TP_LVL_PD | PWR_TP_LVL_PU) ? "  -> driven HIGH (module present, not touched)"
+            : r == 0 ? "  -> driven LOW (module present, touched)" : "  -> ?? (PD=1 PU=0)");
     uart_puts("  touch_pw="); uart_putc(pwr_touch_pw_on() ? '1' : '0');
     uart_puts("  MOD="); uart_putc(ui_module_present() ? '1' : '0');
     nl();
@@ -84,7 +84,7 @@ static void probe(void) {
 
 static void status(void) {
     con_status_line();
-    uart_puts("cellak mV:");
+    uart_puts("cells mV:");
     for (int i = 0; i < 13; i++) { uart_putc(' '); put_i(bq_cell_mv(i)); }
     nl();
     for (int i = 0; i < 3; i++) {
@@ -93,7 +93,7 @@ static void status(void) {
         if (ok) put_i(t); else uart_puts("--");
         uart_puts(" ");
     }
-    uart_puts("(0,01 C)  ff="); uart_hex32(fault_flags());
+    uart_puts("(0.01 C)  ff="); uart_hex32(fault_flags());
     uart_puts(" SYS_STAT="); uart_hex32(bq_sys_stat());
     uart_puts(" OCD~"); put_i(bq_ocd_ma_actual()); uart_puts(" SCD~"); put_i(bq_scd_ma_actual());
     nl();
@@ -111,8 +111,8 @@ static void params(void) {
     uart_puts("  dsg_cut_soc="); uart_u32(b->dsg_cut_soc);
     uart_puts(" bal_on_s="); uart_u32(b->bal_on_s); uart_puts(" bal_off_s="); uart_u32(b->bal_off_s); nl();
     uart_puts("  chg_max_mv="); uart_u32(b->chg_max_mv); uart_puts(" dsg_min_mv="); uart_u32(b->dsg_min_mv);
-    uart_puts("  (FW hatarok headroommal; bq HW: OV/UV fent)"); nl();
-    uart_puts(cfg_from_defaults() ? "config (belso flash): DEFAULT" : "config (belso flash): FLASH"); nl();
+    uart_puts("  (FW limits with headroom; bq HW limits: OV/UV above)"); nl();
+    uart_puts(cfg_from_defaults() ? "config (internal flash): DEFAULT" : "config (internal flash): FLASH"); nl();
     for (int i = 0; i < P_COUNT; i++) { uart_puts("  "); uart_puts(cfg_name(i)); uart_puts("="); uart_u32(cfg_get(i)); nl(); }
 }
 
@@ -122,7 +122,7 @@ static int32_t rd32(const uint8_t *p) { return (int32_t)((uint32_t)p[0] | ((uint
 /* naplo-rekord kiirasa; a TIPUST a HOSSZ azonositja (39 B pillanatkep, 4 B esemeny) */
 static int dump_cb(void *ctx, uint32_t seq, uint32_t ts, const uint8_t *p, uint8_t len, int ok) {
     (void)ctx;
-    if (uart_rx_ready()) { uart_getc_nb(); uart_puts("-- megszakitva --\r\n"); return 1; }
+    if (uart_rx_ready()) { uart_getc_nb(); uart_puts("-- aborted --\r\n"); return 1; }
     uart_u32(seq); uart_putc(','); uart_u32(ts); uart_putc(',');
     if (!ok) uart_puts("CSUM!,");
     if (len == 4) {
@@ -133,7 +133,7 @@ static int dump_cb(void *ctx, uint32_t seq, uint32_t ts, const uint8_t *p, uint8
         if (p[0] == 'C' && p[1] == 'A') { uart_puts("mAh="); put_i(v); }           /* CAP= */
         else if ((p[0] == 'I' && p[1] == 'M') || (p[0] == 'D' && p[1] == 'R') ||
                  (p[0] == 'S' && p[1] == 'A')) {                                  /* cella<<16|mV */
-            uart_puts("cella="); put_i(((uint32_t)v >> 16) + 1); uart_puts(",mV="); put_i(v & 0xFFFF);
+            uart_puts("cell="); put_i(((uint32_t)v >> 16) + 1); uart_puts(",mV="); put_i(v & 0xFFFF);
         } else { uart_puts("mV="); put_i(v); }                                    /* RBL+/RBL-/TOP= */
     } else if (len == 39) {
         uart_puts("SNAP,V="); put_i(rd32(p)); uart_puts(",I="); put_i(rd32(p + 4)); uart_puts(",c=");
@@ -149,9 +149,9 @@ static int dump_cb(void *ctx, uint32_t seq, uint32_t ts, const uint8_t *p, uint8
 }
 
 static void dump_log(void) {
-    uart_puts("# naplo: seq,ts(ebren mp a boot ota),tipus,adat  (barmely billentyu: stop)\r\n");
+    uart_puts("# log: seq,ts(s since boot, incl. sleep),type,data  (any key: stop)\r\n");
     uint32_t n = log_iter(dump_cb, 0);
-    uart_puts("# rekordok: "); uart_u32(n); nl();
+    uart_puts("# records: "); uart_u32(n); nl();
 }
 
 void con_poll(void) {

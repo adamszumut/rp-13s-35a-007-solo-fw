@@ -110,7 +110,7 @@ közvetlenül az MCU lábaira:
    ocd_ma=35000 scd_ma=70000`.
 2. Az `s` paranccsal: 13 hihető cellafeszültség (3,0–4,2 V), `E=0`.
 3. Érintésre bekapcsol a kijelző a töltöttséggel.
-4. Kis terheléssel (pl. 1–2 A) a státuszsorban `MERIT` és negatív `I`.
+4. Kis terheléssel (pl. 1–2 A) a státuszsorban `DISCHARGING` és negatív `I`.
 5. 30 s tétlenség után elalszik; pár perc múlva sincs `WDG ` a naplóban (`l`).
 
 ## 7. A pakkhoz igazítandó értékek

@@ -15,10 +15,6 @@ board (STM32F072CB MCU + TI bq76940 analog front-end). Bare-metal C, no HAL.
 > The flash and debug procedures were verified on a bench test board; the firmware has been running
 > on the author's own pack since 2026-12-21. Use at your own risk.
 
-> **Console strings are Hungarian.** The firmware's UART output uses short Hungarian words; they are
-> translated in the tables below (e.g. `TOLT` = charging, `TELE` = full, `MERIT` = discharging,
-> `cella` = cell).
-
 ---
 
 ## 1. Hardware summary
@@ -126,12 +122,12 @@ firmware switches Q15 on:
 ### 5.1 Charge state machine (`chg.c`)
 | Console state | Meaning | Exit |
 |---|---|---|
-| `-` (idle) | not charging | charge current > 150 mA for 3 s → `TOLT` |
-| `TOLT` (charging) | charging | current < `chg_end_ma` (500 mA) for 30 s, OR any cell ≥ 4150 mV |
+| `IDLE` | not charging | charge current > 150 mA for 3 s → `CHARGING` |
+| `CHARGING` | charging | current < `chg_end_ma` (500 mA) for 30 s, OR any cell ≥ 4150 mV |
 | `TOPBAL` | end of charge, top not balanced → balancing | spread ≤ 15 mV, 2 h, or discharge starts |
-| `TELE` (full) | full, charging blocked | highest cell < 4150 − 250 = 3900 mV |
+| `FULL` | full, charging blocked | highest cell < 4150 − 250 = 3900 mV |
 
-Discharge: discharge current > 150 mA for 2 s → `MERIT` (discharging); below that for 5 s → end.
+Discharge: discharge current > 150 mA for 2 s → `DISCHARGING`; below that for 5 s → end.
 
 ### 5.2 State of charge
 - **Coulomb counting** with the bq current measurement: **every 250 ms** while awake (the bq delivers
@@ -240,7 +236,7 @@ PA9/PA10 are not routed to any connector — see [FLASHING.md](FLASHING.md) §5.
 
 ### 8.3 Status line (every second)
 ```
-V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=- Q15=0 bal=0x00000000 MOD=1 rest=420
+V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=IDLE Q15=0 bal=0x00000000 MOD=1 rest=420
 ```
 | Field | Meaning |
 |---|---|
@@ -252,8 +248,8 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=- Q15=0 b
 | `Tmax` | hottest NTC, 0.01 °C (`--` = none valid) |
 | `E` | most severe active error code (§9), 0 = none |
 | `DSG` / `CHG` | bq discharge / charge FET enable |
-| `chg` | charge state: `-`, `TOLT`, `TOPBAL`, `TELE` |
-| `MERIT` | shown while discharging |
+| `chg` | charge state: `IDLE`, `CHARGING`, `TOPBAL`, `FULL` |
+| `DISCHARGING` | shown while discharging |
 | `Q15` | charge-port FET |
 | `bal` | cells being balanced (bq VC bit mask) |
 | `MOD` | display module present |
@@ -266,10 +262,10 @@ since boot (including sleep).
 ```
 12,3605,EV,CHG+
 12,3605,SNAP,V=50120,I=4980,c=3850/3851/.../3849,SOC=62,T=2550,lvl=0,stat=00
-12,5400,VAL,IMB=cella=7,mV=12
+12,5400,VAL,IMB=cell=7,mV=12
 12,5400,VAL,CAP=mAh=14820
 ```
-(`cella` = cell, printed 1-based.)
+(Cells are printed 1-based.)
 
 ---
 

@@ -21,8 +21,8 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
 | Áram-előjel | ✅ igazolva: merítés negatív, töltés pozitív (`BQ_CHG_SIGN=+1`) |
 | Shunt | ✅ kalibrálva 1522 µΩ (DL24P-hez) — *a fordított buildben, pakkon még nem ellenőrizve* |
 | NTC | ✅ TS2/TS3 valós NTC (26–30 °C); TS1 üres → „nincs NTC” felismerés a buildben |
-| Merítés | ✅ pakkon igazolva (2 A, `MERIT`, nem alszik el terhelés alatt) |
-| Töltés (külön töltő-port) | ✅ pakkon igazolva (1–5 A, `TOLT`) |
+| Merítés | ✅ pakkon igazolva (2 A, `DISCHARGING`, nem alszik el terhelés alatt) |
+| Töltés (külön töltő-port) | ✅ pakkon igazolva (1–5 A, `CHARGING`) |
 | Panel-melegedés töltéskor | ⚠️ nyitott — lásd §3.4 és §5 |
 
 ---
@@ -62,11 +62,11 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
   és csak ha a soft cella-retesz már elengedett. XREADY → hiba (kód 7).
 
 ### 2.4 Töltés / merítés állapotgép (`chg.c`)
-- Töltés kezdete: töltőáram > 150 mA 3 s-ig → `TOLT`. Vége: < `chg_end_ma` (500 mA) 30 s-ig.
+- Töltés kezdete: töltőáram > 150 mA 3 s-ig → `CHARGING`. Vége: < `chg_end_ma` (500 mA) 30 s-ig.
 - Vége akkor is, ha bármely cella eléri a `chg_max_mv`-t (4150 mV).
 - Ha a teteje kiegyenlítetlen → `TOPBAL` (max 2 h); utána „tele” (legnagyobb cella ≥ chg_max−150 mV) →
-  `TELE`: CHG tiltva, amíg a legnagyobb cella chg_max−250 mV alá nem esik.
-- Merítés: kisütő áram > `sleep_i_ma` 2 s → `MERIT`; 5 s alatta → vége.
+  `FULL`: CHG tiltva, amíg a legnagyobb cella chg_max−250 mV alá nem esik.
+- Merítés: kisütő áram > `sleep_i_ma` 2 s → `DISCHARGING`; 5 s alatta → vége.
 
 ### 2.5 Balanszolás
 - A bq nem balanszol magától, a FW állítja a CELLBAL1..3 biteket.
@@ -139,7 +139,7 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
 ### 2.9 UART konzol (115200 8N1, csak olvasás)
 - Csak ha USB-UART adapter van rajta (PA10 magas 2 s). Parancsok: `h` súgó, `s` státusz,
   `p` paraméterek, `l` napló, `c` 1 s-os státuszsor ki/be. Törlés nincs.
-- Státuszsor: `V= I= SOC= SOCv= Q= Tmax= E= DSG= CHG= chg= [MERIT] Q15= bal= MOD= rest= [RBAL]`.
+- Státuszsor: `V= I= SOC= SOCv= Q= Tmax= E= DSG= CHG= chg= [DISCHARGING] Q15= bal= MOD= rest= [RBAL]`.
 
 ---
 
@@ -154,7 +154,7 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
 - Javítás után: TS2 = 26 °C, TS3 = 29–30 °C (valós NTC); **TS1 üres** (~3,25 V → −55,8 °C volt).
 
 ### 3.3 Töltés
-- Külön töltő-porton megy, 1–5 A, `chg=TOLT`, előjel jó. A régi balansz-logika töltés közben az idő
+- Külön töltő-porton megy, 1–5 A, `chg=CHARGING`, előjel jó. A régi balansz-logika töltés közben az idő
   66%-ában 4 cellát sütött → most csak `TOPBAL`-ban.
 
 ### 3.4 Q15 / PA8 — a töltő-port visszatáplálás-védelme ⚠️
@@ -212,7 +212,7 @@ kihúzás/visszadugás (`MOD=`).
 - [ ] Indulás: a `p` paranccsal `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150` látszik.
 - [ ] **Alvás + watchdog:** 30 s tétlenség után elalszik; ~1 perc múlva sem indul újra (nincs `WDG `
       a naplóban, nincs E13) — ez igazolja az RTC-ébresztést és a watchdog-frissítést alvásban.
-- [ ] Töltés vége 4150 mV-os legnagyobb cellánál (`chg=TELE` vagy `TOPBAL`), nem 4,2 V-nál.
+- [ ] Töltés vége 4150 mV-os legnagyobb cellánál (`chg=FULL` vagy `TOPBAL`), nem 4,2 V-nál.
 - [ ] Státuszsor: `SOC` (fúzió) és `SOCv` közel azonos nyugalomban; merítéskor a `SOC` nem esik be
       a feszültséggel együtt.
 - [ ] 30 perc nyugalom után a naplóban `IMB=` (és ha az eltérés > 30 mV: `RBL+`, majd `RBL-`).
@@ -279,6 +279,10 @@ kihúzás/visszadugás (`MOD=`).
 - **2026-12-22 18:02** — a referencia-összevetés 5 pontja beépítve (user jóváhagyásával): hőfokablak irányonként (töltés 0…45 °C, kisütés −20…60 °C, 5 °C hiszt., E5/E14); OCD 35 A / 320 ms + SCD 70 A (bq-blokk v5); OCD/SCD-újrapróbálás 60 s; coulomb-integrálás 250 ms-onként; cellamérés-hihetőség (E15). User kérésére: `log_hi_ma` 15 A; OCD-tiltás alatt piros LED 3 gyors villanás + 1 s szünet (a FW ébren marad). Hibajelzők 32 bitesek; belső config v6. ~25,3 KB, 0 warning, nincs flashelve.
 
 - **2026-12-22 18:08** — `rbal_min_mv` 3500 → 3800 mV (user döntés). Nincs flashelve.
+
+- **2026-12-22 18:27** — a FW minden kiírt szövege angol (konzol: súgó, állapotnevek
+  `IDLE`/`CHARGING`/`TOPBAL`/`FULL`, `DISCHARGING`, `cell=`, napló-fejléc stb.). A dokumentáció
+  ehhez igazítva; a korábbi bejegyzésekben a régi nevek (`TOLT`, `TELE`, `MERIT`) is átírva.
 
 Referenciák (a fejlesztő gépén, a repónak nem része): Libre Solar bq769x0 driver, további nyílt
 bq769x0-FW-k, a panel netlistája, bench-naplók. Összevetés: [REFERENCIA_OSSZEVETES.md](REFERENCIA_OSSZEVETES.md).

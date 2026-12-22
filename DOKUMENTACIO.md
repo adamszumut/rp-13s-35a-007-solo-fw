@@ -122,12 +122,12 @@ meg a töltő-csatlakozón. Töltés közben a diódán eső ~0,7 V melegít, ez
 ### 5.1 Töltés-állapotgép (`chg.c`)
 | Állapot (konzol) | Jelentés | Kilépés |
 |---|---|---|
-| `-` (IDLE) | nincs töltés | töltőáram > 150 mA 3 s-ig → `TOLT` |
-| `TOLT` | töltés folyik | áram < `chg_end_ma` (500 mA) 30 s-ig, VAGY bármely cella ≥ 4150 mV |
+| `IDLE` | nincs töltés | töltőáram > 150 mA 3 s-ig → `CHARGING` |
+| `CHARGING` | töltés folyik | áram < `chg_end_ma` (500 mA) 30 s-ig, VAGY bármely cella ≥ 4150 mV |
 | `TOPBAL` | töltés vége, de a teteje kiegyenlítetlen → balanszolás | eltérés ≤ 15 mV, 2 h, vagy merítés indul |
-| `TELE` | tele, töltés tiltva | legnagyobb cella < 4150 − 250 = 3900 mV |
+| `FULL` | tele, töltés tiltva | legnagyobb cella < 4150 − 250 = 3900 mV |
 
-Merítés: kisütő áram > 150 mA 2 s-ig → `MERIT`; 5 s alatta → vége.
+Merítés: kisütő áram > 150 mA 2 s-ig → `DISCHARGING`; 5 s alatta → vége.
 
 ### 5.2 SOC (töltöttség)
 - **Coulomb-számlálás** a bq árammérésével: ébren **250 ms-onként** (a bq ennyi időnként ad új értéket),
@@ -226,7 +226,7 @@ van (2 mérés). Modul nélkül nincs kijelző, LED, touch, és az 5 V-rail KI m
 
 ### 8.3 Státuszsor (1 s-onként)
 ```
-V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=- Q15=0 bal=0x00000000 MOD=1 rest=420
+V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=IDLE Q15=0 bal=0x00000000 MOD=1 rest=420
 ```
 | Mező | Jelentés |
 |---|---|
@@ -238,8 +238,8 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=- Q15=0 b
 | `Tmax` | legmelegebb NTC, 0,01 °C (`--` = nincs érvényes) |
 | `E` | a legsúlyosabb aktív hibakód (§9), 0 = nincs |
 | `DSG` / `CHG` | a bq kisütő / töltő FET-engedélye |
-| `chg` | töltés-állapot: `-`, `TOLT`, `TOPBAL`, `TELE` |
-| `MERIT` | merítés folyik (csak ha igen) |
+| `chg` | töltés-állapot: `IDLE`, `CHARGING`, `TOPBAL`, `FULL` |
+| `DISCHARGING` | merítés folyik (csak ha igen) |
 | `Q15` | töltő-port FET |
 | `bal` | balanszolt cellák (bq VC-bitmaszk) |
 | `MOD` | kijelző-modul bent |
@@ -251,7 +251,7 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=- Q15=0 b
 ```
 12,3605,EV,CHG+
 12,3605,SNAP,V=50120,I=4980,c=3850/3851/.../3849,SOC=62,T=2550,lvl=0,stat=00
-12,5400,VAL,IMB=cella=7,mV=12
+12,5400,VAL,IMB=cell=7,mV=12
 12,5400,VAL,CAP=mAh=14820
 ```
 
@@ -315,6 +315,9 @@ azonosítja**, nem típusbájt.
 | `CAP=` | megtanult kapacitás, mAh |
 
 A cellaindex 0-tól számol (a konzol 1-től írja ki).
+
+> A FW konzolkimenete angol nyelvű (pl. `CHARGING` = töltés, `FULL` = tele,
+> `DISCHARGING` = merítés, `IDLE` = nyugalom, `cell` = cella).
 
 **Pillanatkép (39 B, little-endian):**
 | Offset | Méret | Mező |
