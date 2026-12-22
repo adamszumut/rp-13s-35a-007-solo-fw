@@ -35,14 +35,42 @@ Alapbeállítás: **13S3P Samsung INR21700-50E** (15 Ah). Más pakkhoz az alapé
 | [TESZTTERV.md](TESZTTERV.md) | padi tesztterv, állapottal |
 | [FLASHING.md](FLASHING.md), [DOCUMENTATION.md](DOCUMENTATION.md), [TEST_PLAN.md](TEST_PLAN.md) | **angol** változat (English) |
 
-## Gyors kezdés
-1. Töltsd le a `bms_solo.hex`-et a [Releases](../../releases) oldalról (vagy fordítsd: `make`).
-2. ST-Link a J2 SWD-csatlakozóra, majd az első alkalommal:
+## Felírás (flashelés)
+
+### J2 — SWD-csatlakozó (5 lyuk az MCU mellett)
+![J2 és J1 a nyákon](docs/img/j2_j1_swd_i2c.jpg)
+
+| J2 | Jel | MCU-láb (LQFP48) | ST-Link |
+|---|---|---|---|
+| 1 (négyzetes pad) | VBAT (≈3,3 V, I/O-referencia) | 1 | eredetinél VTref; **klónnál ne kösd be** |
+| 2 | GND | — | GND |
+| 3 | NRST | 7 | RST |
+| 4 | SWCLK | 37 (PA14) | SWCLK |
+| 5 | SWDIO | 34 (PA13) | SWDIO |
+
+Ellenőrzés bekötés előtt: ébren lévő akkunál a J2/1 és a J2/2 között **~3,3 V** mérhető.
+Akkura szerelt panelen az ST-Link 3,3 V-os és 5 V-os kimenetét ne kösd rá a J2-re.
+
+### Lépések
+1. Töltsd le a `bms_solo.hex`-et a [Releases](../../releases) oldalról (vagy fordítsd: `make`),
+   és telepítsd az STM32CubeProgrammert (`STM32_Programmer_CLI`).
+2. Élő akku mellett egyszerre csak egy USB-eszköz legyen a PC-n: húzd ki az USB–UART adaptert.
+3. Ébreszd fel az akkut (érintsd meg a kijelzőt), és kösd be a GND, NRST, SWCLK, SWDIO vezetéket.
+4. Dugd be az ST-Linket, és ellenőrizd a kapcsolatot (várt: `Device ID : 0x448`):
    ```
-   STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA        # gyári FW törlése!
+   STM32_Programmer_CLI -c port=SWD mode=UR
+   ```
+5. **Csak az első alkalommal** — a gyári FW törlése, visszafordíthatatlan:
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
+   ```
+6. Felírás és ellenőrzés:
+   ```
    STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
    ```
-Részletesen: [FLASHELES.md](FLASHELES.md).
+7. Húzd ki az ST-Linket, és vedd le a vezetékeket.
+
+Részletesen (többi csatlakozó, UART-konzol, ellenőrzés): [FLASHELES.md](FLASHELES.md).
 
 ## Fordítás
 STM32CubeCLT (arm-none-eabi-gcc + make):
@@ -89,12 +117,40 @@ Default configuration: **13S3P Samsung INR21700-50E** (15 Ah). For other packs a
 | [DOCUMENTATION.md](DOCUMENTATION.md) | operation, protection, **error codes**, **UART console**, log format, parameters |
 | [TEST_PLAN.md](TEST_PLAN.md) | bench test plan with status |
 
-**Quick start:** download `bms_solo.hex` from [Releases](../../releases) (or build with `make`),
-connect an ST-Link to the J2 SWD header, then the first time:
-```
-STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA        # erases the factory firmware!
-STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
-```
+### Flashing
+
+**J2 — SWD header (5 holes next to the MCU)** — photo above.
+
+| J2 | Signal | MCU pin (LQFP48) | ST-Link |
+|---|---|---|---|
+| 1 (square pad) | VBAT (≈3.3 V, I/O reference) | 1 | VTref on a genuine one; **leave open on a clone** |
+| 2 | GND | — | GND |
+| 3 | NRST | 7 | RST |
+| 4 | SWCLK | 37 (PA14) | SWCLK |
+| 5 | SWDIO | 34 (PA13) | SWDIO |
+
+Check before connecting: with the pack awake, J2/1 to J2/2 measures **~3.3 V**. On a board installed
+in the pack, never connect the ST-Link's 3.3 V or 5 V output to J2.
+
+1. Download `bms_solo.hex` from [Releases](../../releases) (or build with `make`) and install
+   STM32CubeProgrammer (`STM32_Programmer_CLI`).
+2. With a live pack, only one USB device on the PC at a time: unplug the USB–UART adapter.
+3. Wake the pack (touch the display) and connect GND, NRST, SWCLK, SWDIO.
+4. Plug in the ST-Link and check the connection (expected: `Device ID : 0x448`):
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR
+   ```
+5. **First time only** — erases the factory firmware, irreversibly:
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
+   ```
+6. Write and verify:
+   ```
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   ```
+7. Unplug the ST-Link and remove the wires.
+
+Details (other connectors, UART console, checks): [FLASHING.md](FLASHING.md).
 
 **License: PolyForm Noncommercial 1.0.0** — free for personal, hobby, educational and research use
 (use, modify, share); **commercial use is not permitted.** See [LICENSE.md](LICENSE.md) and
