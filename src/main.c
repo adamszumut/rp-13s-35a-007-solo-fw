@@ -82,9 +82,20 @@ static void log_value(const char *tag4, int32_t v) {
                      (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24) };
     log_append(p, 8);
 }
-static void log_health_events(void) {
+/* Ertek-esemenyek a naploba + konzolra. A nyugalmi meres (IMB=), a nyugalmi balanszolas eleje/vege
+ * (RBL+/RBL-) es a toltes vegi elteres (TOP=) melle TELJES pillanatkep is kerul (mind a 13 cella),
+ * hogy utolag latszodjon a cellaterkep es a balanszolas hatasa. */
+static int is_tag(const hev_t *e, const char *t) {
+    return e->tag[0] == t[0] && e->tag[1] == t[1] && e->tag[2] == t[2] && e->tag[3] == t[3];
+}
+static void log_health_events(int bq_ok) {
     hev_t e;
-    while (he_pop(&e)) log_value(e.tag, e.val);
+    while (he_pop(&e)) {
+        log_value(e.tag, e.val);
+        con_value_event(e.tag, e.val);
+        if (is_tag(&e, "IMB=") || is_tag(&e, "RBL+") || is_tag(&e, "RBL-") || is_tag(&e, "TOP="))
+            log_snapshot(bq_ok);
+    }
 }
 
 /* ---- FET-policy (iranyonkent) ---- */
@@ -228,7 +239,7 @@ int main(void) {
             else if (chg_discharging() &&
                      (long)(-(long)BQ_CHG_SIGN * cu) > (long)cfg_get(P_LOG_HIGH_I_MA))
                 log_snapshot(bq_ok);                                       /* > log_hi_ma (15 A): 1 s-onkent */
-            log_health_events();
+            log_health_events(bq_ok);
 
             fets_manage(bq_ok, cut_logged);
             bq_trip_retry(bq_ok, now);
@@ -278,6 +289,7 @@ int main(void) {
              * A PB15 touch_pw BE marad (GPIO STOP-ban tartja). */
             uint32_t slog_acc = 0;
             for (;;) {
+                uart_flush();                             /* a konzol-sor ne vagodjon le */
                 uint32_t reason = pwr_stop(WDG_SLEEP_WAKE_S);
                 wdg_kick();
                 if (reason & ~PWR_WAKE_RTC) break;        /* touch / merites / toltes */
@@ -290,7 +302,7 @@ int main(void) {
                     if (cap) log_value("CAP=", (int32_t)cap);
                     fault_eval(bq_ok);
                     fets_manage(bq_ok, 0);
-                    log_health_events();
+                    log_health_events(bq_ok);
                     if (labs_l(ci) >= (long)cfg_get(P_SLEEP_CURRENT_MA)) break;   /* aram indult */
                 }
                 uint32_t sl = cfg_get(P_SLEEP_LOG_S);

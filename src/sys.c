@@ -35,6 +35,12 @@ void uart_putc(char c) {
 }
 void uart_puts(const char *s) { while (*s) uart_putc(*s++); }
 
+/* STOP elott: megvarja, mig az utolso bajt is kiment (kulonben az alvas levagja a sort). */
+void uart_flush(void) {
+    if (!g_uart_on) return;
+    for (uint32_t n = 0; n < 200000u && !(USART_ISR & USART_TC); n++) { }
+}
+
 void uart_u32(uint32_t v) {
     char buf[12]; int i = 0;
     do { buf[i++] = (char)('0' + v % 10); v /= 10; } while (v);

@@ -256,7 +256,14 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=IDLE Q15=
 | `rest` | continuous rest time, s |
 | `RBAL` | shown while resting balancing is active |
 
-### 8.4 Log dump (`l`)
+### 8.4 Immediate event lines
+Value events (`IMB=`, `RBL+`, `RBL-`, `TOP=`, `SAG=`, `DRF=`, `CAP=`) are printed **immediately** when they
+occur — **also while asleep** (from the RTC wake-up) — together with the 13 cell voltages:
+```
+# RBL+mV=34  cells mV: 3964 3959 3972 3973 3981 4090 4087 4089 4084 4090 4089 4093 4096
+```
+
+### 8.5 Log dump (`l`)
 One line per record: `seq,ts,type,data`; `seq` = sector sequence number, `ts` = uptime in seconds
 since boot (including sleep).
 ```
@@ -342,8 +349,10 @@ Cell indices are 0-based in the log (the console prints them 1-based).
 | 37 | 1 | fault level (0 OK, 1 warning, 2 fault, 3 critical) |
 | 38 | 1 | bq `SYS_STAT` (0xFF = bq not reachable) |
 
-**When the firmware writes:** charge start/end, discharge start (5 × 1 s) and end, every second above
-**15 A** discharge, before a cut-off, at rest measurements, optionally every `sleep_log_s` while asleep.
+**When the firmware writes a snapshot (full cell map):** charge start/end, discharge start (5 × 1 s)
+and end, every second above **15 A** discharge, before a cut-off, at the end of end-of-charge balancing
+(with `TOP=`), at rest measurements (with `IMB=`), at the start and end of resting balancing (with
+`RBL+`/`RBL-`), optionally every `sleep_log_s` while asleep. Full table: [TEST_PLAN.md](TEST_PLAN.md).
 
 ---
 

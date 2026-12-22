@@ -20,6 +20,7 @@ void led_release(void);                       /* labak analog modba (rail-KI elo
 /* debug-UART (fejlesztoi; a veglegesben PA9 nem lesz kivezetve) */
 void uart_putc(char c);
 void uart_puts(const char *s);
+void uart_flush(void);            /* varakozas a kuldes vegere (STOP elott) */
 void uart_u32(uint32_t v);        /* tizedes */
 void uart_hex32(uint32_t v);      /* 0x8 jegy */
 void uart_hex8(uint32_t v);       /* 2 jegy, prefix nelkul */

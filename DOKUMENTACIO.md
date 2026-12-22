@@ -246,7 +246,14 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=IDLE Q15=
 | `rest` | folyamatos nyugalom, s |
 | `RBAL` | nyugalmi balanszolás folyik (csak ha igen) |
 
-### 8.4 Naplókiírás (`l`)
+### 8.4 Azonnali esemény-sorok
+Az érték-események (`IMB=`, `RBL+`, `RBL-`, `TOP=`, `SAG=`, `DRF=`, `CAP=`) megjelenésükkor **azonnal**
+kiíródnak a konzolra — **alvás közben is** (az RTC-ébresztésből) —, a 13 cellafeszültséggel együtt:
+```
+# RBL+mV=34  cells mV: 3964 3959 3972 3973 3981 4090 4087 4089 4084 4090 4089 4093 4096
+```
+
+### 8.5 Naplókiírás (`l`)
 `seq,ts,típus,adat` soronként; `seq` = szektor-sorszám, `ts` = üzemidő a boot óta, s (alvással együtt).
 ```
 12,3605,EV,CHG+
@@ -330,8 +337,10 @@ A cellaindex 0-tól számol (a konzol 1-től írja ki).
 | 37 | 1 | hibaszint (0 OK, 1 figyelmeztetés, 2 hiba, 3 kritikus) |
 | 38 | 1 | bq `SYS_STAT` (0xFF = bq nem elérhető) |
 
-**Mikor ír a FW:** töltés eleje/vége, merítés eleje (5 × 1 s) és vége, **15 A** felett 1 s-onként,
-lekapcsolás előtt, nyugalmi mérésekkor, alvásban opcionálisan `sleep_log_s`-enként.
+**Mikor ír a FW pillanatképet (teljes cellatérkép):** töltés eleje/vége, merítés eleje (5 × 1 s) és
+vége, **15 A** felett 1 s-onként, lekapcsolás előtt, a töltés végi balanszolás végén (`TOP=` mellett),
+nyugalmi méréskor (`IMB=` mellett), a nyugalmi balanszolás elején és végén (`RBL+`/`RBL-` mellett),
+alvásban opcionálisan `sleep_log_s`-enként. Részletes táblázat: [TESZTTERV.md](TESZTTERV.md).
 
 ---
 

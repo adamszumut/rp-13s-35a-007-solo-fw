@@ -284,5 +284,9 @@ kihúzás/visszadugás (`MOD=`).
   `IDLE`/`CHARGING`/`TOPBAL`/`FULL`, `DISCHARGING`, `cell=`, napló-fejléc stb.). A dokumentáció
   ehhez igazítva; a korábbi bejegyzésekben a régi nevek (`TOLT`, `TELE`, `MERIT`) is átírva.
 
+- **2026-12-22 18:50** — teljes pillanatkép (13 cella) az `IMB=`, `RBL+`, `RBL-` és `TOP=` események mellé;
+  ezek az érték-események azonnal a konzolra is kiíródnak a cellákkal, alvás közben is (`uart_flush` STOP
+  előtt). Tesztterv mentve: [TESZTTERV.md](TESZTTERV.md) / [TEST_PLAN.md](TEST_PLAN.md) (1–2. kész, 5. folyamatban).
+
 Referenciák (a fejlesztő gépén, a repónak nem része): Libre Solar bq769x0 driver, további nyílt
 bq769x0-FW-k, a panel netlistája, bench-naplók. Összevetés: [REFERENCIA_OSSZEVETES.md](REFERENCIA_OSSZEVETES.md).

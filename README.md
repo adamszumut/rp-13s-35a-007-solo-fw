@@ -32,7 +32,8 @@ Alapbeállítás: **13S3P Samsung INR21700-50E** (15 Ah). Más pakkhoz az alapé
 | [DOKUMENTACIO.md](DOKUMENTACIO.md) | működés, védelem, **hibakódok**, **UART-konzol**, napló-formátum, paraméterek |
 | [REFERENCIA_OSSZEVETES.md](REFERENCIA_OSSZEVETES.md) | összevetés más nyílt bq769x0-firmware-ekkel |
 | [STATUS.md](STATUS.md) | fejlesztési állapot, igazolt eredmények, változásnapló |
-| [FLASHING.md](FLASHING.md), [DOCUMENTATION.md](DOCUMENTATION.md) | **angol** változat (English) |
+| [TESZTTERV.md](TESZTTERV.md) | padi tesztterv, állapottal |
+| [FLASHING.md](FLASHING.md), [DOCUMENTATION.md](DOCUMENTATION.md), [TEST_PLAN.md](TEST_PLAN.md) | **angol** változat (English) |
 
 ## Gyors kezdés
 1. Töltsd le a `bms_solo.hex`-et a [Releases](../../releases) oldalról (vagy fordítsd: `make`).
@@ -86,6 +87,7 @@ Default configuration: **13S3P Samsung INR21700-50E** (15 Ah). For other packs a
 |---|---|
 | [FLASHING.md](FLASHING.md) | flashing the BMS, **connector pinouts** (SWD, I²C, communication connector, UART), checks |
 | [DOCUMENTATION.md](DOCUMENTATION.md) | operation, protection, **error codes**, **UART console**, log format, parameters |
+| [TEST_PLAN.md](TEST_PLAN.md) | bench test plan with status |
 
 **Quick start:** download `bms_solo.hex` from [Releases](../../releases) (or build with `make`),
 connect an ST-Link to the J2 SWD header, then the first time:

@@ -119,6 +119,26 @@ static void params(void) {
 static int16_t rd16(const uint8_t *p) { return (int16_t)(p[0] | (p[1] << 8)); }
 static int32_t rd32(const uint8_t *p) { return (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24)); }
 
+/* ertek-rekord (tag + int32) olvashato alakban: "IMB=cell=7,mV=12", "CAP=mAh=14820", "RBL+mV=34" */
+static void put_value(const char *tag, int32_t v) {
+    for (int i = 0; i < 4; i++) uart_putc(tag[i]);
+    if (tag[0] == 'C' && tag[1] == 'A') { uart_puts("mAh="); put_i(v); }              /* CAP= */
+    else if ((tag[0] == 'I' && tag[1] == 'M') || (tag[0] == 'D' && tag[1] == 'R') ||
+             (tag[0] == 'S' && tag[1] == 'A')) {                                      /* cella<<16|mV */
+        uart_puts("cell="); put_i(((uint32_t)v >> 16) + 1); uart_puts(",mV="); put_i(v & 0xFFFF);
+    } else { uart_puts("mV="); put_i(v); }                                            /* RBL+/RBL-/TOP= */
+}
+
+/* Ertek-esemeny azonnali kiirasa a konzolra (alvas kozben is, az RTC-ebresztesbol), ha az
+ * adapter rajta van; utana a cellak. Pl.: "# RBL+mV=34  cells mV: 3964 ... 4096" */
+void con_value_event(const char *tag4, int32_t v) {
+    if (!uart_on()) return;
+    uart_puts("# "); put_value(tag4, v);
+    uart_puts("  cells mV:");
+    for (int i = 0; i < 13; i++) { uart_putc(' '); put_i(bq_cell_mv(i)); }
+    nl();
+}
+
 /* naplo-rekord kiirasa; a TIPUST a HOSSZ azonositja (39 B pillanatkep, 4 B esemeny) */
 static int dump_cb(void *ctx, uint32_t seq, uint32_t ts, const uint8_t *p, uint8_t len, int ok) {
     (void)ctx;
@@ -128,13 +148,8 @@ static int dump_cb(void *ctx, uint32_t seq, uint32_t ts, const uint8_t *p, uint8
     if (len == 4) {
         uart_puts("EV,"); for (int i = 0; i < 4; i++) uart_putc((char)p[i]);
     } else if (len == 8) {                       /* ertek-rekord: tag + int32 */
-        int32_t v = rd32(p + 4);
-        uart_puts("VAL,"); for (int i = 0; i < 4; i++) uart_putc((char)p[i]);
-        if (p[0] == 'C' && p[1] == 'A') { uart_puts("mAh="); put_i(v); }           /* CAP= */
-        else if ((p[0] == 'I' && p[1] == 'M') || (p[0] == 'D' && p[1] == 'R') ||
-                 (p[0] == 'S' && p[1] == 'A')) {                                  /* cella<<16|mV */
-            uart_puts("cell="); put_i(((uint32_t)v >> 16) + 1); uart_puts(",mV="); put_i(v & 0xFFFF);
-        } else { uart_puts("mV="); put_i(v); }                                    /* RBL+/RBL-/TOP= */
+        uart_puts("VAL,");
+        put_value((const char *)p, rd32(p + 4));
     } else if (len == 39) {
         uart_puts("SNAP,V="); put_i(rd32(p)); uart_puts(",I="); put_i(rd32(p + 4)); uart_puts(",c=");
         for (int i = 0; i < 13; i++) { if (i) uart_putc('/'); put_i(rd16(p + 8 + 2 * i)); }
