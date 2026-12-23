@@ -22,6 +22,10 @@ Hungarian original: [FLASHELES.md](FLASHELES.md). Full firmware documentation: [
 ## 2. Board connectors
 
 ### 2.1 J2 — SWD (5 holes next to the MCU)
+![J2 and J1 on the board](docs/img/j2_j1_swd_i2c.jpg)
+
+Pin 1 is the square pad (bottom in the photo). Check: with the pack awake, J2/1–J2/2 ≈ 3.3 V.
+
 | J2 | Signal | MCU pin (LQFP48) | ST-Link |
 |---|---|---|---|
 | 1 | VBAT (I/O reference) | 1 | VTref / 3.3 V — see below |
@@ -65,15 +69,49 @@ J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bus of the bq76940 and the accelerometer). N
 **Connection order** (when replacing the board): 1. B−, 2. cell taps **from the bottom up**
 (B0 → B13), 3. B+. Connect the charger only after that.
 
+## 2.5 Web flasher (in the browser)
+**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — desktop Chrome or Edge, ST-Link V2
+(genuine or clone), WebUSB. The source is in the repository's `docs/` folder (`index.html`,
+`flasher.js`; the ST-Link USB layer comes from the webstlink project, MIT license:
+`docs/lib/LICENSE-webstlink.txt`).
+
+What it does:
+1. Connects **under reset** (NRST plus a software reset, because the RST pin of many clones does not
+   reach NRST), halts the core at the reset vector and sets `DBG_STOP` so a sleeping firmware does not
+   drop the link.
+2. Identifies the MCU from the CPUID: Cortex-M0 → STM32F07x (0x448), Cortex-M4 → STM32L43x (0x435),
+   and checks the DEV_ID. Stops on any other chip.
+3. If read-protected (RDP 1): a separate step, only after typing `TORLES` / `ERASE` — on the F0 the
+   option bytes are erased and rewritten with RDP=0xAA (USER/DATA/WRP kept), on the L4 the RDP byte
+   of `OPTR` is changed; then an option byte reload, which mass-erases the flash.
+4. Flashing: erases only the 2 KB pages covered by the firmware (the internal config pages above
+   0x0801F000 are kept), writes with a small SRAM routine (F0: half-words, L4: double-words), verifies
+   by reading back, then resets.
+
+| Path | Status |
+|---|---|
+| Update, STM32L43x | **verified** on the pack's board (2026-12-23) |
+| Update, STM32F07x | implemented, not yet tested on a board |
+| Factory FW erase, both MCUs | implemented, not yet tested on a board — for the first flash §3 is the proven way for now |
+
+Troubleshooting:
+- **The ST-Link does not appear in the picker:** on Windows a WinUSB driver is needed (ST's own driver
+  is one; for clones use Zadig). No other program (CubeProgrammer) may use it at the same time.
+- **`The MCU does not answer memory reads`:** the firmware is asleep or NRST is not connected. Touch
+  the display and connect again within a few seconds.
+- **`Unexpected DEV_ID` / `Unsupported core`:** unknown chip; the page does not write to it.
+
 ## 3. First flash (erases the factory firmware)
 1. Connect the ST-Link to J2 (§2.1). The battery must be awake (e.g. touch the display).
 2. Check the connection:
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```
-   Expected: `Device ID : 0x448`, `Device name : STM32F07x`.
-   > The MCU package is marked **STM32L431CCT6**, but the silicon is an **STM32F07x (Cortex-M0,
-   > 128 KB)**. This is a known property of this board; the firmware targets the F072.
+   Expected: `Device ID : 0x448` (`STM32F07x`) **or** `Device ID : 0x435` (`STM32L43xxx/STM32L44xxx`).
+   > The MCU package is marked **STM32L431CCT6** in both cases. On the earlier test board the silicon
+   > was an **STM32F07x (Cortex-M0, 128 KB)**, on the pack's board a **genuine STM32L43x (Cortex-M4,
+   > 256 KB)**. The firmware is built for the F072 and runs on the pack's L43x board too; why this works
+   > is not yet explained ([STATUS.md](STATUS.md) §3.5).
 3. **Remove the read protection — THIS ERASES THE FACTORY FIRMWARE, IRREVERSIBLY:**
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA

@@ -1,7 +1,9 @@
 # bms_solo — firmware documentation (English)
 
 Standalone (no CAN), sleeping BMS firmware for the **RP-13S-35A-007 V1.1** 48 V battery management
-board (STM32F072CB MCU + TI bq76940 analog front-end). Bare-metal C, no HAL.
+board (built for the STM32F072CB + TI bq76940 analog front-end). Bare-metal C, no HAL. The package is marked
+`STM32L431CCT6`; over SWD both an STM32F07x (0x448) and a genuine STM32L43x (0x435) have been seen, and
+the firmware runs on both — see [STATUS.md](STATUS.md) §3.5.
 
 - Pack: **13S3P Samsung INR21700-50E** (5000 mAh per cell → **15 Ah**, 46.8 V nominal, 54.6 V at
   the cells' 4.20 V limit — the firmware stops at 4.15 V, see §4).

@@ -20,6 +20,10 @@
 ## 2. A panel csatlakozói
 
 ### 2.1 J2 — SWD (5 lyuk, az MCU mellett)
+![J2 és J1 a nyákon](docs/img/j2_j1_swd_i2c.jpg)
+
+Az 1-es láb a négyzetes pad (a fotón alul). Ellenőrzés: ébren lévő akkunál J2/1–J2/2 ≈ 3,3 V.
+
 | J2 | Jel | MCU-láb (LQFP48) | ST-Link |
 |---|---|---|---|
 | 1 | VBAT (I/O-referencia) | 1 | VTref / 3,3 V — lásd lent |
@@ -63,15 +67,47 @@ J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bq76940 + gyorsulásmérő busza). A felír�
 **Bekötési sorrend** (panel cseréjénél): 1. B−, 2. cellacsapok **alulról felfelé** (B0 → B13),
 3. B+. A töltőt csak ezután csatlakoztasd.
 
+## 2.5 Webes felírás (böngészőből)
+**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — asztali Chrome vagy Edge, ST-Link V2
+(eredeti vagy klón), WebUSB. A forrás a repó `docs/` mappájában van (`index.html`, `flasher.js`; az
+ST-Link USB-réteg a webstlink projektből, MIT-licenc: `docs/lib/LICENSE-webstlink.txt`).
+
+Mit csinál:
+1. Csatlakozás **reset alatt** (NRST + szoftveres reset, mert sok klón RST lába nem éri el az NRST-t),
+   a mag megállítása a reset-vektoron, és `DBG_STOP` beállítása, hogy az alvó FW se bontsa a kapcsolatot.
+2. Az MCU felismerése a CPUID-ból: Cortex-M0 → STM32F07x (0x448), Cortex-M4 → STM32L43x (0x435);
+   az azonosító (DEV_ID) ellenőrzése. Más chippel megáll.
+3. Ha olvasásvédett (RDP 1): külön lépés, csak a `TORLES` / `ERASE` szó beírása után —
+   F0-n az option byte-ok törlése és visszaírása RDP=0xAA-val (a USER/DATA/WRP értékek megmaradnak),
+   L4-en az `OPTR` RDP-bájtjának átírása; utána option byte újratöltés, ami a flasht teljesen törli.
+4. Felírás: csak a firmware által lefedett 2 KB-os lapok törlése (a 0x0801F000 fölötti belső
+   config-lapok megmaradnak), írás egy kis SRAM-programmal (F0: félszavas, L4: dupla szavas),
+   ellenőrzés visszaolvasással, végül reset.
+
+| Ág | Állapot |
+|---|---|
+| Frissítés, STM32L43x | **igazolva** a pakk paneljén (2026-12-23) |
+| Frissítés, STM32F07x | megírva, panelon még nem próbálva |
+| Gyári FW törlése, mindkét MCU | megírva, panelon még nem próbálva — első felíráshoz egyelőre a §3 a biztos út |
+
+Hibakeresés:
+- **Az ST-Link nem jelenik meg a választóban:** Windowson WinUSB-meghajtó kell (az ST saját
+  meghajtója ilyen; klónnál Zadig). Más program (CubeProgrammer) ne használja közben.
+- **`The MCU does not answer memory reads`:** a FW alszik, vagy az NRST nincs bekötve. Érintsd meg
+  a kijelzőt, és pár másodpercen belül csatlakozz újra.
+- **`Unexpected DEV_ID` / `Unsupported core`:** nem ismert chip, az oldal nem ír rá.
+
 ## 3. Első felírás (a gyári FW törlése)
 1. Kösd be az ST-Linket a J2-re (§2.1). Az akku legyen ébren (pl. érintsd meg a kijelzőt).
 2. Ellenőrizd a kapcsolatot:
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```
-   Várt kimenet: `Device ID : 0x448`, `Device name : STM32F07x`.
-   > Az MCU tokján **STM32L431CCT6** felirat van, de a szilícium **STM32F07x (Cortex-M0, 128 KB)**.
-   > Ez a panel ismert sajátossága; a FW az F072-re készült.
+   Várt kimenet: `Device ID : 0x448` (`STM32F07x`) **vagy** `Device ID : 0x435` (`STM32L43xxx/STM32L44xxx`).
+   > Az MCU tokján mindkét esetben **STM32L431CCT6** felirat van. A dokumentáció korábbi
+   > (teszt-)paneljén a szilícium **STM32F07x (Cortex-M0, 128 KB)** volt, a pakk paneljén viszont
+   > **valódi STM32L43x (Cortex-M4, 256 KB)**. A FW F072-re készült, és a pakk L43x-es paneljén is fut;
+   > hogy ez miért működik, még nincs tisztázva ([STATUS.md](STATUS.md) §3.5).
 3. **Olvasásvédelem feloldása — EZ TÖRLI A GYÁRI FW-T, VISSZAFORDÍTHATATLANUL:**
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA

@@ -1,7 +1,7 @@
 # RP-13S-35A-007 V1.1 — önálló BMS-firmware (bms_solo)
 
 Nyílt forrású, **CAN nélküli, önálló** firmware az **RP-13S-35A-007 V1.1** jelű 13S (48 V)
-roller-akku BMS-panelhez (STM32F072 + TI bq76940). A gyári firmware egy külső modul / a roller
+roller-akku BMS-panelhez (STM32F072-re fordítva + TI bq76940; az MCU-változatokról lásd lent). A gyári firmware egy külső modul / a roller
 CAN-kézfogása nélkül nem engedi a kisütést; ez a FW lecseréli, és önálló, teljes értékű BMS-ként
 kezeli az akkut. Bare-metal C, HAL nélkül, ~25 KB.
 
@@ -37,6 +37,29 @@ Alapbeállítás: **13S3P Samsung INR21700-50E** (15 Ah). Más pakkhoz az alapé
 
 ## Felírás (flashelés)
 
+### Webes felírás (böngészőből, telepítés nélkül)
+**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — Chrome vagy Edge (asztali), ST-Link V2,
+WebUSB. Az oldal felismeri az MCU-t, csak a firmware által lefedett lapokat törli (a belső
+config-lapok megmaradnak), felírás után ellenőriz és újraindít. Első alkalomra külön, megerősítéssel
+védett lépés törli a gyári FW-t (olvasásvédelem feloldása).
+
+| Ág | Állapot |
+|---|---|
+| Frissítés, STM32L43x (0x435) | **igazolva** a pakk paneljén (2026-12-23) |
+| Frissítés, STM32F07x (0x448) | megírva, panelon **még nem** próbálva |
+| Gyári FW törlése (RDP 1 → 0), mindkét MCU | megírva, panelon **még nem** próbálva — az első felíráshoz egyelőre a lenti parancssoros út a biztos |
+
+Windows: a böngésző csak WinUSB-meghajtóval látja az ST-Linket. Az ST saját meghajtója (az
+STM32CubeProgrammer része) ilyen; klón ST-Linknél ha kell, Zadiggal állítható át.
+
+### MCU-változatok
+A tokon mindkét esetben **STM32L431CCT6** felirat van, de SWD-n kétféle chip jelentkezett:
+- a dokumentáció korábbi (teszt-)paneljén **STM32F07x** (`Device ID : 0x448`, Cortex-M0, 128 KB);
+- a pakk paneljén **valódi STM32L43x** (`Device ID : 0x435`, Cortex-M4, 256 KB, bootloader 0x91).
+
+A firmware F072-re van fordítva, és a pakk L43x-es paneljén is fut (töltés, mérés, balanszolás
+igazolva). Hogy ez miért működik egy L4-en, még **nincs tisztázva** (lásd [STATUS.md](STATUS.md) §3.5).
+
 ### J2 — SWD-csatlakozó (5 lyuk az MCU mellett)
 ![J2 és J1 a nyákon](docs/img/j2_j1_swd_i2c.jpg)
 
@@ -56,7 +79,7 @@ Akkura szerelt panelen az ST-Link 3,3 V-os és 5 V-os kimenetét ne kösd rá a 
    és telepítsd az STM32CubeProgrammert (`STM32_Programmer_CLI`).
 2. Élő akku mellett egyszerre csak egy USB-eszköz legyen a PC-n: húzd ki az USB–UART adaptert.
 3. Ébreszd fel az akkut (érintsd meg a kijelzőt), és kösd be a GND, NRST, SWCLK, SWDIO vezetéket.
-4. Dugd be az ST-Linket, és ellenőrizd a kapcsolatot (várt: `Device ID : 0x448`):
+4. Dugd be az ST-Linket, és ellenőrizd a kapcsolatot (várt: `Device ID : 0x448` vagy `0x435`, lásd fent):
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```
@@ -92,7 +115,7 @@ Garancia nincs.
 ## English
 
 **Standalone (no CAN) replacement firmware for the RP-13S-35A-007 V1.1 13S (48 V) e-scooter battery
-BMS** (STM32F072 + TI bq76940). The factory firmware only enables discharging after a handshake with
+BMS** (built for STM32F072 + TI bq76940; see the MCU variants below). The factory firmware only enables discharging after a handshake with
 an external module / the scooter over CAN; this firmware replaces it and runs the pack as a complete,
 standalone BMS. Bare-metal C, no HAL, ~25 KB.
 
@@ -119,6 +142,29 @@ Default configuration: **13S3P Samsung INR21700-50E** (15 Ah). For other packs a
 
 ### Flashing
 
+**Web flasher (in the browser, nothing to install):
+https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — desktop Chrome or Edge, ST-Link V2, WebUSB.
+It identifies the MCU, erases only the pages covered by the firmware (the internal config pages are
+kept), verifies and restarts. A separate, confirmation-protected step erases the factory firmware
+(read protection removal) the first time.
+
+| Path | Status |
+|---|---|
+| Update, STM32L43x (0x435) | **verified** on the pack's board (2026-12-23) |
+| Update, STM32F07x (0x448) | implemented, **not yet** tested on a board |
+| Factory FW erase (RDP 1 → 0), both MCUs | implemented, **not yet** tested on a board — for the first flash the command-line way below is the proven one for now |
+
+Windows: the browser sees the ST-Link only with a WinUSB driver. ST's own driver (part of
+STM32CubeProgrammer) is one; for a clone ST-Link switch it with Zadig if needed.
+
+**MCU variants.** The package is marked **STM32L431CCT6** in both cases, but two chips showed up over
+SWD: **STM32F07x** (`Device ID : 0x448`, Cortex-M0, 128 KB) on the earlier test board, and a **genuine
+STM32L43x** (`Device ID : 0x435`, Cortex-M4, 256 KB, bootloader 0x91) on the pack's board. The firmware is
+built for the F072 and runs on the pack's L43x board too (charging, measurement, balancing verified);
+why it works on an L4 is **not yet explained** (see [STATUS.md](STATUS.md) §3.5).
+
+**Command line:**
+
 **J2 — SWD header (5 holes next to the MCU)** — photo above.
 
 | J2 | Signal | MCU pin (LQFP48) | ST-Link |
@@ -136,7 +182,7 @@ in the pack, never connect the ST-Link's 3.3 V or 5 V output to J2.
    STM32CubeProgrammer (`STM32_Programmer_CLI`).
 2. With a live pack, only one USB device on the PC at a time: unplug the USB–UART adapter.
 3. Wake the pack (touch the display) and connect GND, NRST, SWCLK, SWDIO.
-4. Plug in the ST-Link and check the connection (expected: `Device ID : 0x448`):
+4. Plug in the ST-Link and check the connection (expected: `Device ID : 0x448` or `0x435`, see above):
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```

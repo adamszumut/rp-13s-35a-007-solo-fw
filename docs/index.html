@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bms_solo web flasher — RP-13S-35A-007</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#5d6778; --line:#dfe3ea; --acc:#1f6feb; --ok:#1a7f37; --warn:#9a6700; --err:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1218; --card:#171b23; --ink:#e6e9ef; --mute:#9aa4b2; --line:#2a303b; --acc:#4c8dff; --ok:#3fb950; --warn:#d29922; --err:#f85149; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .sub { color: var(--mute); margin: 0 0 16px; }
+  .lang button { background:none; border:1px solid var(--line); color:var(--ink); padding:2px 8px; border-radius:6px; cursor:pointer; }
+  .lang button.on { border-color: var(--acc); color: var(--acc); }
+  section { background: var(--card); border:1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0; }
+  .step { display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background:var(--acc); color:#fff; font-size:13px; margin-right:6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  button.main { background: var(--acc); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 15px; cursor: pointer; }
+  button.main:disabled { opacity: .45; cursor: not-allowed; }
+  button.danger { background: var(--err); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top: 10px; }
+  .note { color: var(--mute); font-size: 13.5px; }
+  .warnbox { border-left: 4px solid var(--warn); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 10%, transparent); border-radius: 4px; margin: 8px 0; }
+  .errbox { border-left: 4px solid var(--err); padding: 8px 12px; background: color-mix(in srgb, var(--err) 10%, transparent); border-radius: 4px; margin: 8px 0; }
+  #log { font: 12.5px/1.45 ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; height: 220px; overflow: auto; white-space: pre-wrap; }
+  #log .ok { color: var(--ok); } #log .warn { color: var(--warn); } #log .err { color: var(--err); }
+  progress { width: 100%; height: 14px; }
+  .hidden { display: none; }
+  code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+  img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  input[type=text] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 120px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>bms_solo web flasher</h1>
+    <p class="sub" data-t="subtitle"></p>
+  </div>
+  <div class="lang"><button id="lang-hu">HU</button> <button id="lang-en">EN</button></div>
+</header>
+
+<div id="nousb" class="errbox hidden" data-t="nousb"></div>
+
+<section>
+  <h2><span class="step">1</span><span data-t="s1title"></span></h2>
+  <div data-t="s1body"></div>
+  <img src="img/j2_j1_swd_i2c.jpg" alt="J2 SWD">
+  <table>
+    <tr><th>J2</th><th data-t="sig"></th><th data-t="clone"></th></tr>
+    <tr><td>1 (□)</td><td>VBAT ≈3,3 V</td><td data-t="nc"></td></tr>
+    <tr><td>2</td><td>GND</td><td>GND</td></tr>
+    <tr><td>3</td><td>NRST</td><td>RST</td></tr>
+    <tr><td>4</td><td>SWCLK</td><td>SWCLK</td></tr>
+    <tr><td>5</td><td>SWDIO</td><td>SWDIO</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="step">2</span><span data-t="s2title"></span></h2>
+  <div data-t="s2body"></div>
+  <div class="row">
+    <button class="main" id="btn-connect" data-t="connect"></button>
+    <span id="devinfo" class="note"></span>
+  </div>
+</section>
+
+<section id="sec-rdp" class="hidden">
+  <h2><span class="step">3</span><span data-t="s3title"></span></h2>
+  <div class="errbox" data-t="s3body"></div>
+  <div class="row">
+    <span data-t="typeconfirm"></span>
+    <input type="text" id="rdp-confirm" autocomplete="off" spellcheck="false">
+    <button class="main danger" id="btn-rdp" disabled data-t="unlock"></button>
+  </div>
+</section>
+
+<section>
+  <h2><span class="step" id="step-fw">3</span><span data-t="s4title"></span></h2>
+  <div class="row">
+    <label><input type="radio" name="src" value="builtin" checked> <span data-t="builtin"></span> <span id="builtin-info" class="note"></span></label>
+  </div>
+  <div class="row">
+    <label><input type="radio" name="src" value="file"> <span data-t="ownfile"></span></label>
+    <input type="file" id="file" accept=".hex">
+  </div>
+  <div class="row">
+    <button class="main" id="btn-flash" disabled data-t="flash"></button>
+  </div>
+  <div class="row"><progress id="prog" value="0" max="1"></progress></div>
+  <div class="note" id="phase"></div>
+</section>
+
+<section>
+  <h2 data-t="logtitle"></h2>
+  <div id="log"></div>
+  <p class="note" data-t="after"></p>
+</section>
+
+<p class="note" data-t="footer"></p>
+</main>
+
+<script type="module">
+import { Flasher, parseIntelHex } from './flasher.js';
+
+const T = {
+  hu: {
+    subtitle: 'Firmware felírása az RP-13S-35A-007 V1.1 BMS-re közvetlenül a böngészőből (Chrome / Edge), ST-Link V2-vel. Semmit nem kell telepíteni, ha az ST-Link meghajtója már fent van.',
+    nousb: 'Ez a böngésző nem támogatja a WebUSB-t. Használj asztali <b>Chrome</b>-ot vagy <b>Edge</b>-et.',
+    s1title: 'Bekötés',
+    s1body: '<p>Élő akku mellett egyszerre csak <b>egy</b> USB-eszköz legyen a PC-n: húzd ki az USB–UART adaptert. Ébreszd fel az akkut (érintsd meg a kijelzőt), és mérd meg: a J2/1 és a J2/2 között ~3,3 V legyen. Utána kösd be a GND, NRST, SWCLK, SWDIO vezetéket, a J2/1-et klón ST-Linkkel hagyd szabadon. Az ST-Link 3,3 V-os és 5 V-os tűjét ne kösd a panelra.</p>',
+    sig: 'Jel', clone: 'ST-Link (tok felirata)', nc: 'ne kösd be (eredetin: VTref)',
+    s2title: 'Csatlakozás',
+    s2body: '<p>Dugd be az ST-Linket. <b>Közvetlenül a kattintás előtt érintsd meg a kijelzőt</b> (alvó FW-hez a klón ST-Link nem mindig fér hozzá), majd kattints a gombra. A böngésző felajánlja a talált ST-Linket: válaszd ki. <span class="note">Windows: ha nem jelenik meg, telepítsd az ST-Link meghajtóját (az STM32CubeProgrammer része), vagy klón esetén állítsd WinUSB-re (Zadig).</span></p>',
+    connect: 'ST-Link kiválasztása és csatlakozás',
+    s3title: 'Gyári firmware törlése (csak első alkalommal)',
+    s3body: '<b>A chip olvasásvédett: a gyári firmware van rajta.</b> A védelem feloldása a teljes flasht törli, <b>a gyári firmware véglegesen elvész</b>, és mentés nem készíthető róla. Utána az akku csak ezzel a firmware-rel működik; a gyári funkciók (pl. a roller CAN-kézfogása) megszűnnek. Saját felelősségre.',
+    typeconfirm: 'Írd be: <code>TORLES</code>',
+    unlock: 'Gyári FW törlése',
+    s4title: 'Firmware felírása',
+    builtin: 'Az oldalhoz tartozó bms_solo.hex',
+    ownfile: 'Saját .hex fájl',
+    flash: 'Felírás és ellenőrzés',
+    logtitle: 'Napló',
+    after: 'Siker után húzd ki az ST-Linket, vedd le a vezetékeket, és csak ezután dugd vissza az UART-adaptert.',
+    footer: 'Nem hivatalos hobbiprojekt, garancia nélkül. Ezzel az oldallal a frissítés STM32L43x-es panelon igazolt; az STM32F07x-es ág és a gyári FW törlése (mindkét MCU) még nincs panelon kipróbálva — első felíráshoz a parancssoros út a biztos. Forrás: <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw">GitHub</a>. ST-Link USB-kód: webstlink (MIT, Devan Lai / pystlink).',
+    rdpRequired: 'Előbb a 3. lépés: a gyári FW törlése.',
+    phase_erase: 'Törlés…', phase_write: 'Írás…', phase_verify: 'Ellenőrzés…',
+    done: 'Kész! Az új firmware elindult.',
+  },
+  en: {
+    subtitle: 'Flash the firmware onto the RP-13S-35A-007 V1.1 BMS right from the browser (Chrome / Edge) with an ST-Link V2. Nothing to install if the ST-Link driver is already present.',
+    nousb: 'This browser does not support WebUSB. Use desktop <b>Chrome</b> or <b>Edge</b>.',
+    s1title: 'Wiring',
+    s1body: '<p>With a live pack keep only <b>one</b> USB device on the PC: unplug the USB–UART adapter. Wake the pack (touch the display) and measure ~3.3 V between J2/1 and J2/2. Then connect GND, NRST, SWCLK, SWDIO; leave J2/1 open with a clone ST-Link. Never connect the ST-Link 3.3 V or 5 V pin to the board.</p>',
+    sig: 'Signal', clone: 'ST-Link (label on case)', nc: 'leave open (genuine: VTref)',
+    s2title: 'Connect',
+    s2body: '<p>Plug in the ST-Link. <b>Touch the display right before clicking</b> (a clone ST-Link cannot always reach a sleeping firmware), then click the button. The browser lists the ST-Link it found: select it. <span class="note">Windows: if it does not show up, install the ST-Link driver (part of STM32CubeProgrammer), or for a clone switch it to WinUSB (Zadig).</span></p>',
+    connect: 'Select ST-Link and connect',
+    s3title: 'Erase the factory firmware (first time only)',
+    s3body: '<b>The chip is read-protected: the factory firmware is on it.</b> Removing the protection erases the whole flash; <b>the factory firmware is lost permanently</b> and cannot be backed up. Afterwards the pack works only with this firmware; factory features (e.g. the scooter CAN handshake) are gone. At your own risk.',
+    typeconfirm: 'Type: <code>ERASE</code>',
+    unlock: 'Erase factory FW',
+    s4title: 'Flash the firmware',
+    builtin: 'bms_solo.hex shipped with this page',
+    ownfile: 'Your own .hex file',
+    flash: 'Flash and verify',
+    logtitle: 'Log',
+    after: 'After success unplug the ST-Link, remove the wires, and only then plug the UART adapter back in.',
+    footer: 'Unofficial hobby project, no warranty. Updating with this page is verified on an STM32L43x board; the STM32F07x path and the factory FW erase (both MCUs) are not yet tested on a board — for the first flash the command-line way is the proven one. Source: <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw">GitHub</a>. ST-Link USB code: webstlink (MIT, Devan Lai / pystlink).',
+    rdpRequired: 'Do step 3 first: erase the factory FW.',
+    phase_erase: 'Erasing…', phase_write: 'Writing…', phase_verify: 'Verifying…',
+    done: 'Done! The new firmware is running.',
+  },
+};
+let lang = (navigator.language || '').startsWith('hu') ? 'hu' : 'en';
+const $ = id => document.getElementById(id);
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = T[lang][el.dataset.t]; });
+  $('lang-hu').classList.toggle('on', lang === 'hu');
+  $('lang-en').classList.toggle('on', lang === 'en');
+  checkConfirm();
+}
+$('lang-hu').onclick = () => { lang = 'hu'; applyLang(); };
+$('lang-en').onclick = () => { lang = 'en'; applyLang(); };
+
+function log(msg, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = `${new Date().toLocaleTimeString()}  ${msg}`;
+  $('log').appendChild(d);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function progress(phase, frac) {
+  $('phase').textContent = T[lang]['phase_' + phase] + ' ' + Math.round(frac * 100) + '%';
+  $('prog').value = frac;
+}
+
+const fl = new Flasher(log, progress);
+let state = { connected: false, rdp: null };
+
+if (!Flasher.supported()) { $('nousb').classList.remove('hidden'); $('btn-connect').disabled = true; }
+
+// built-in hex
+let builtin = null;
+fetch('fw/bms_solo.hex', { cache: 'no-cache' }).then(r => {
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+}).then(t => {
+  builtin = parseIntelHex(t);
+  $('builtin-info').textContent = `(${(builtin.data.length / 1024).toFixed(1)} KB)`;
+}).catch(e => { $('builtin-info').textContent = '(n/a)'; log('bms_solo.hex: ' + e, 'warn'); });
+
+function checkConfirm() {
+  const want = lang === 'hu' ? 'TORLES' : 'ERASE';
+  const v = ($('rdp-confirm').value || '').trim().toUpperCase();
+  $('btn-rdp').disabled = !(state.connected && state.rdp === 1 && v === want);
+}
+$('rdp-confirm').oninput = checkConfirm;
+
+function updateUi() {
+  $('sec-rdp').classList.toggle('hidden', !(state.connected && state.rdp === 1));
+  $('step-fw').textContent = (state.rdp === 1) ? '4' : '3';
+  $('btn-flash').disabled = !(state.connected && state.rdp === 0);
+  checkConfirm();
+}
+
+async function busy(btn, fn) {
+  const all = ['btn-connect', 'btn-rdp', 'btn-flash'].map($);
+  const prev = all.map(b => b.disabled);
+  all.forEach(b => b.disabled = true);
+  try { await fn(); }
+  catch (e) { log(String(e && e.message ? e.message : e), 'err'); }
+  finally { all.forEach((b, i) => b.disabled = prev[i]); updateUi(); }
+}
+
+$('btn-connect').onclick = () => busy($('btn-connect'), async () => {
+  if (state.connected) { await fl.disconnect(); state.connected = false; }
+  await fl.requestDevice();
+  await fl.connect();
+  const inf = await fl.info();
+  state.connected = true;
+  state.rdp = inf.rdp;
+  const rdpTxt = ['0 (free)', '1 (read-protected)', '?', '2 (LOCKED FOREVER)'][inf.rdp];
+  $('devinfo').textContent = `${inf.family}, IDCODE ${inf.idcode.toString(16)}, RDP ${rdpTxt}${inf.flashKb ? ', ' + inf.flashKb + ' KB' : ''}`;
+  log(`MCU ${inf.family}, IDCODE=0x${inf.idcode.toString(16)} (DEV_ID 0x${inf.devId.toString(16)}), RDP level ${rdpTxt}`, inf.devId === inf.expected ? 'ok' : 'warn');
+  if (inf.devId !== inf.expected) {
+    state.rdp = -1;
+    throw new Error(`Unexpected DEV_ID 0x${inf.devId.toString(16)} for ${inf.family} (expected 0x${inf.expected.toString(16)}). Stopping.`);
+  }
+  if (inf.rdp === 3) { state.rdp = -1; throw new Error('RDP level 2: the chip is locked permanently, it cannot be reprogrammed.'); }
+  if (inf.wrpr !== 0xffffffff) log(`Write protection active (WRPR=0x${inf.wrpr.toString(16)})`, 'warn');
+  if (inf.rdp === 1) log(T[lang].rdpRequired, 'warn');
+});
+
+$('btn-rdp').onclick = () => busy($('btn-rdp'), async () => {
+  const inf = await fl.removeReadProtection();
+  state.rdp = inf.rdp;
+  $('rdp-confirm').value = '';
+  $('devinfo').textContent = `${inf.family}, IDCODE ${inf.idcode.toString(16)}, RDP 0 (free), ${inf.flashKb} KB`;
+});
+
+$('btn-flash').onclick = () => busy($('btn-flash'), async () => {
+  let img;
+  if (document.querySelector('input[name=src]:checked').value === 'file') {
+    const f = $('file').files[0];
+    if (!f) throw new Error('No file selected');
+    img = parseIntelHex(await f.text());
+    log(`${f.name}: ${img.data.length} bytes at 0x${img.start.toString(16)}`);
+  } else {
+    if (!builtin) throw new Error('bms_solo.hex not available');
+    img = builtin;
+    log(`bms_solo.hex: ${img.data.length} bytes at 0x${img.start.toString(16)}`);
+  }
+  await fl.connectUnderReset();
+  await fl.program(img.start, img.data);
+  await fl.resetRun();
+  await fl.disconnect();
+  state.connected = false; state.rdp = null;
+  $('devinfo').textContent = '';
+  log(T[lang].done, 'ok');
+});
+
+applyLang();
+updateUi();
+</script>
+</body>
+</html>

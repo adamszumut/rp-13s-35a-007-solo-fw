@@ -20,6 +20,14 @@ A forráskód saját, de több megoldás a következő nyílt projektek **mintá
 - **TI bq76940 adatlap** (SLUSBK2) — regiszterek, védelmi kódtáblák.
 - **CuVoodoo / King Kévin RPH0002 projekt** (CERN-OHL-S) — az akku csatlakozójának jelei.
 
+## Webes flashelő (`docs/`)
+
+A `docs/lib/` fájljai (ST-Link USB-protokoll) a **webstlink** projektből származnak változtatás
+nélkül — MIT License, © 2017 Devan Lai, részben a **pystlink** projektből (© 2015 Pavel Revak),
+<https://github.com/devanlai/webstlink>. A licenc szövege: `docs/lib/LICENSE-webstlink.txt`.
+Ezekre a fájlokra az MIT-licenc vonatkozik, nem a PolyForm. A `docs/flasher.js` F0-s írórutinja
+(néhány bájtnyi gépi kód) szintén a pystlink/webstlink projektből való (MIT).
+
 ## Nem hivatalos
 
 Ez egy független hobbiprojekt. Nem kapcsolódik a BMS, az akku, a roller vagy a cellák

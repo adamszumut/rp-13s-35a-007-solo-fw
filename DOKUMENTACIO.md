@@ -1,7 +1,9 @@
 # bms_solo — firmware-dokumentáció
 
 Önálló (CAN nélküli), alvó BMS-firmware az **RP-13S-35A-007 V1.1** 48 V-os BMS-panelhez
-(STM32F072CB MCU + TI bq76940 analóg front-end). Bare-metal C, HAL nélkül.
+(STM32F072CB-re fordítva + TI bq76940 analóg front-end). Bare-metal C, HAL nélkül. A tok felirata
+`STM32L431CCT6`; SWD-n STM32F07x (0x448) és valódi STM32L43x (0x435) is előfordult, a FW mindkettőn
+fut — lásd [STATUS.md](STATUS.md) §3.5.
 
 - Pakk: **13S3P Samsung INR21700-50E** (5000 mAh/cella → **15 Ah**, névleges 46,8 V,
   teljesen töltve 54,6 V a cellák 4,20 V-os határán — a FW 4,15 V-on megáll, lásd §4).

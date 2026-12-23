@@ -1,4 +1,4 @@
-# bms_solo — állapot (frissítve: 2026-12-22)
+# bms_solo — állapot (frissítve: 2026-12-23)
 
 Önálló (CAN nélküli), alvó 48V BMS firmware az **STM32F072CB**-re (13S, bq76940 AFE), bare-metal,
 HAL nélkül. A `bms_fw` bizonyított moduljaiból portolva; CAN / proto / gyorsulásmérő / DS18B20 kihagyva.
@@ -174,6 +174,35 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
     nincs feltételként használva.
   - **A PA8 polaritása (1 = Q15 BE) a kapcsolásból következtetett, nem mért.**
 
+### 3.5 MCU-azonosság: a pakk paneljén valódi STM32L43x (2026-12-23)
+- A tok felirata mindkét panelen `STM32L431CCT6`. A korábbi (teszt-)panel SWD-n `0x448` =
+  STM32F07x / Cortex-M0 volt (erre épült a „tok L431, szilícium F072” állítás).
+- A **pakk paneljén** a CubeProgrammer 2.24 (`mode=UR`) és közvetlen kiolvasás szerint:
+  `CPUID = 0x410FC241` (Cortex-M4), `0xE0042000 = 0x10016435` (DEV_ID 0x435, STM32L43x),
+  `0x40015800 = 0` (nincs F0-s DBGMCU), `FLASH_CR = 0xC0000000`, `OPTR = 0xFFEFF8AA` (L4-es
+  flashvezérlő, RDP 0), 256 KB, bootloader 0x91.
+- A bms_solo (F072-re fordítva: `-mcpu=cortex-m0`, `stm32f072cb.ld`, F0-s RCC-címek) ezen a panelen
+  fut, és a padi mérések szerint működik (töltés, árammérés, balanszolás, Q15).
+- **Nyitott:** egy valódi L4-en az F0-s órajel-engedélyezés (`RCC_AHBENR`, `0x40021014`) nem létező
+  regiszterre írna, a GPIO-k órajel nélkül maradnának. Hogy a FW mégis miért fut, nincs tisztázva
+  (pl. klón chip L4-es debug-azonossággal, vagy valami, amit eddig nem vettünk észre). Amíg ez nem
+  tisztázott, a FW működését ezen a panelen tapasztalati ténynek kell tekinteni, nem igazoltnak.
+
+### 3.6 Töltés vége és cellaeltérés (2026-12-22/23)
+- 5 A-es CC-töltésnél (labortáp, a feszültség a pakk fölé állítva) a töltést a `chg_max_mv` 4150-es
+  határ vágta 87%-on: nagy áramnál a cellák IR-esése miatt a legmagasabb cella korán eléri a
+  határt, és a 100 mV-os hiszterézis miatt nem indul újra. 1 A-nél ugyanez 96%-on történt.
+- A 2 órás `TOPBAL` időkorláttal zárult, utána `E10` (cellaeltérés).
+- Nyugalmi cellafeszültségek (2026-12-22 23:23): 1–5. cella 3939–3972 mV, 6–13. cella 4064–4069 mV.
+  Az eltérés pontosan a bq76940 1. cellacsoportjának határán van. **Nyitott:** valós-e (multiméter:
+  B0–B5 ≈ 19,77 V?), és a bq `REGSRC` lába (U2.9, a netlistában befejezetlen net) honnan táplálkozik —
+  ha egy alsó cellacsapról, akkor a REGOUT teljes terhelése csak az 1–5. cellát meríti.
+
+### 3.7 Webes felírás (2026-12-23)
+- `docs/` → GitHub Pages: böngészős flashelő ST-Link V2-vel (WebUSB), F07x és L43x támogatással.
+  Részletek: [FLASHELES.md](FLASHELES.md) §2.5.
+- Igazolva: frissítés a pakk L43x-es paneljén. Nem próbálva: F07x-es ág, RDP-feloldás (mindkét MCU).
+
 ---
 
 ## 4. Paraméterek
@@ -225,6 +254,12 @@ kihúzás/visszadugás (`MOD=`).
 - [ ] Ha a melegedés marad: töltőáram-korlát a labortápon, vagy a hőforrás azonosítása (IR / tapintás).
 - [ ] Hosszabb merítés/töltés napló: alvás-viselkedés, `CHG+`/`CHG-`/`DSG+` események a flash-naplóban (`l`).
 - [ ] TOPBAL viselkedés teljes töltés végén (a cellák közti ~130 mV különbség csökken-e).
+
+**Nyitott (2026-12-23):**
+- [ ] Miért fut az F072-es FW a pakk L43x-es paneljén (§3.5)? Esetleg L431-es build.
+- [ ] Cellaeltérés: B0–B5 és B5–B10 multiméterrel; a bq `REGSRC` forrásának mérése (§3.6).
+- [ ] Töltés vége nagy CC-áramnál: a labortáp CV-je ~53,8 V-ra, vagy FW-ben kisebb hiszterézisű újratöltés.
+- [ ] Webes flashelő: F07x-es ág és a gyári FW törlése panelon (§3.7).
 
 **Nyitott / hosszabb táv:**
 - [ ] STOP-áram / saját fogyasztás: a pakkon NEM mérjük (user, 2026-12-22: az akkura hegesztett BMS-re
@@ -288,5 +323,9 @@ kihúzás/visszadugás (`MOD=`).
   ezek az érték-események azonnal a konzolra is kiíródnak a cellákkal, alvás közben is (`uart_flush` STOP
   előtt). Tesztterv mentve: [TESZTTERV.md](TESZTTERV.md) / [TEST_PLAN.md](TEST_PLAN.md) (1–2. kész, 5. folyamatban).
 
+- **2026-12-23** — J2-lábkiosztás fotóval és lépésenkénti felírás a README-ben. Webes flashelő
+  (docs/, GitHub Pages, WebUSB + ST-Link V2) F07x és L43x támogatással; a frissítés a pakk L43x-es
+  paneljén igazolva. Lelet: a pakk paneljén valódi STM32L43x van (§3.5); töltés-vége és cellaeltérés
+  leletek (§3.6). A dokumentáció ehhez igazítva (README, FLASHELES/FLASHING, DOKUMENTACIO/DOCUMENTATION).
 Referenciák (a fejlesztő gépén, a repónak nem része): Libre Solar bq769x0 driver, további nyílt
 bq769x0-FW-k, a panel netlistája, bench-naplók. Összevetés: [REFERENCIA_OSSZEVETES.md](REFERENCIA_OSSZEVETES.md).
