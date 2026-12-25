@@ -7,17 +7,20 @@
 
 #define TOUCH_DEBOUNCE_MS 30u
 #define TOUCH_LONG_MS     1500u
+#define ACK_N             3u       /* hibamenu: ennyi rovid erintes = nyugtazas ... */
+#define ACK_GAP_MS        800u     /* ... ha ket elengedes kozt legfeljebb ennyi telik el */
+#define ACK_SHOW_MS       1000u    /* visszajelzes: ennyi ideig "E 0" */
 #define DISP_REFRESH_MS   500u
 #define BLINK_MS          500u
-#define BAL_LED_PERIOD_MS 2000u    /* balansz-jelzes: kek villanas ... */
-#define BAL_LED_ON_MS     300u     /* ... 0,3 s BE / 1,7 s KI */
+#define BAL_LED_PERIOD_MS 5300u    /* balansz-jelzes: kek villanas ... */
+#define BAL_LED_ON_MS     300u     /* ... 0,3 s BE / 5 s KI (user 2026-12-23) */
 #define OCD_LED_STEP_MS   200u     /* tularam: 3 x (0,2 s BE + 0,2 s KI) ... */
 #define OCD_LED_PERIOD_MS 2200u    /* ... = 1,2 s, utana 1,0 s hosszu szunet */
 
 enum { PG_TEMP = 0, PG_SOC, PG_VOLT, PG_N };
 
 /* Hibakodok sorrendje a menuben (legsulyosabb elol) — egyezik a fault_code() prioritassal. */
-static const uint8_t ERR_ORDER[] = { 4, 3, 5, 7, 15, 14, 2, 1, 6, 8, 12, 11, 10, 9, 13 };
+static const uint8_t ERR_ORDER[] = { 4, 3, 5, 18, 7, 15, 14, 2, 1, 6, 8, 12, 11, 10, 9, 13 };
 #define ERR_N ((int)sizeof(ERR_ORDER))
 
 /* touch */
@@ -33,7 +36,10 @@ static int      d_err_pos = 0;     /* index az ERR_ORDER-ben (az aktualisan muta
 static int      d_page = PG_SOC;
 static uint32_t d_last_touch = 0, d_last_draw = 0;
 static int      d_dirty = 1;
-static uint16_t d_err_mask = 0;    /* utolso ui_update-bol */
+static uint32_t d_err_mask = 0;    /* utolso ui_update-bol */
+static uint32_t d_tap_n = 0, d_tap_t = 0;         /* gyors erintesek a hibamenuben */
+static uint32_t d_ack_t = 0;
+static int      d_ack = 0, d_ack_show = 0;
 
 /* kijelzo-modul jelenlet (pwr_touch_probe, 1 s-onkent) */
 #define MOD_ABSENT_N  3            /* ennyi egymas utani "lebeg" proba -> NINCS modul */
@@ -49,6 +55,7 @@ void ui_init(void) {
     m_present = 1; m_cnt_abs = m_cnt_pres = 0; m_last_raw = -1;
 }
 
+int ui_ack_take(void) { int a = d_ack; d_ack = 0; return a; }
 int ui_display_on(void) { return d_on; }
 int ui_module_present(void) { return m_present; }
 int ui_module_raw(void) { return m_last_raw; }
@@ -83,11 +90,15 @@ static void ev_short(uint32_t now) {
     else if (d_err) {                                          /* hibamenu: kov. aktiv kod */
         int n = err_next(d_err_pos + 1);
         if (n >= 0) d_err_pos = n;
+        d_tap_n = (d_tap_n && now - d_tap_t <= ACK_GAP_MS) ? d_tap_n + 1u : 1u;
+        d_tap_t = now;
+        if (d_tap_n >= ACK_N) { d_tap_n = 0; d_ack = 1; d_ack_show = 1; d_ack_t = now; d_err_pos = 0; }
     }
     else            { d_page = (d_page + 1) % PG_N; }
     d_last_touch = now; d_dirty = 1;
 }
 static void ev_long(uint32_t now) {
+    d_tap_n = 0; d_ack_show = 0;
     if (d_on && d_err) {                    /* hosszu nyomas a hibamenuben -> kilepes */
         d_err = 0;
     } else {                                /* belepes a hibamenube (a legsulyosabb koddal) */
@@ -135,8 +146,10 @@ static void rail_off(void) {
 
 void ui_all_off(void) { d_on = 0; d_err = 0; rail_off(); }
 
-static void draw(const ui_data_t *d) {
+static void draw(uint32_t now, const ui_data_t *d) {
+    if (d_ack_show && now - d_ack_t >= ACK_SHOW_MS) d_ack_show = 0;
     if (d_err) {
+        if (d_ack_show) { disp_show_number(0, DISP_SYM_E); return; }
         /* aktiv kod; ha kozben megszunt, a kovetkezo aktiv; ha nincs egy sem: E 0 */
         int n = err_next(d_err_pos);
         if (n >= 0) d_err_pos = n;
@@ -190,7 +203,7 @@ void ui_update(uint32_t now, const ui_data_t *d) {
     if (d_on) {
         if (!d_lit) { disp_init(); d_lit = 1; d_dirty = 1; }
         if (d_dirty || (now - d_last_draw) >= DISP_REFRESH_MS) {
-            draw(d); d_last_draw = now; d_dirty = 0;
+            draw(now, d); d_last_draw = now; d_dirty = 0;
         }
     } else if (d_lit) {
         disp_clear(); disp_backlight(0);     /* a rail csak a LED miatt marad BE */

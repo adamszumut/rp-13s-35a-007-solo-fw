@@ -2,6 +2,7 @@
 #include "soc.h"
 #include "bq.h"
 #include "config.h"
+#include "bqparam.h"
 
 #define NTC_OPEN_MARGIN_MV 150   /* Vts >= Vbias-150 mV -> nincs NTC (szakadas) */
 
@@ -32,6 +33,7 @@ static int32_t  s_q_mas = 0;        /* toltes mA*s-ben (60 Ah = 216e6 < 2^31) */
 static int32_t  s_dq_mas = 0;       /* az utolso nyugalmi horgony ota (vagatlan) */
 static uint32_t s_cap = 0;          /* mAh */
 static int      s_cc_ok = 0, s_anchor_soc = -1, s_rest_done = 0;
+static int      s_cap_saved = 0;  /* a s_cap a SPI-flash-bol jott (nem a cap_mah default) */
 
 static int32_t full_mas(void) { return (int32_t)s_cap * 3600; }
 static void set_soc(int soc) { s_q_mas = (int32_t)s_cap * 36 * soc; }
@@ -59,6 +61,9 @@ uint32_t soc_cc_update(uint32_t rest_s, long pack_mv) {
         int sv = soc_percent(pack_mv);
         if (sv < 0) return 0;
         s_cap = cfg_get(P_CAP_MAH);
+        /* mentett tanult kapacitas (SPI-flash), ha hihető: a cap_mah 50..150%-an belul */
+        uint32_t sc = bqp_cap_get();
+        if (sc && sc * 2u > s_cap && sc < s_cap + s_cap / 2u) { s_cap = sc; s_cap_saved = 1; }
         set_soc(sv);                          /* boot: OCV-bol (horgony csak nyugalomban) */
         s_cc_ok = 1;
     }
@@ -96,6 +101,7 @@ int soc_fused(void) {
 }
 long     soc_q_mah(void)   { return s_cc_ok ? (long)(s_q_mas / 3600) : -1; }
 uint32_t soc_cap_mah(void) { return s_cap; }
+int      soc_cap_from_flash(void) { return s_cap_saved; }
 
 /* --- sajat ln(x), x>0 (libm nelkul). Tartomany-redukcio [1,2)-re + atanh-sor. --- */
 static float f_ln(float x) {

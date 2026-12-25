@@ -5,14 +5,15 @@
  *    UV / OCD / SCD / alacsony SOC (dsg_cut_soc, 3%) -> csak a kisutes tiltva;
  *    OV / toltesi tularam / toltes kesz (chg_end_ma) -> csak a toltes tiltva.
  *  - bq ertekek a KULSO SPI-flash ELEJEN (0. szektor, bqparam.h); naplo az 1.-tol.
- *  - Cella-balanszolas a bq belso FET-jeivel toltes kozben/vegen (chg.c).
+ *  - Cella-balanszolas a bq belso FET-jeivel: kis aramu toltes kozben, a toltes vegen es nyugalomban (chg.c).
  *  - Kezeles (ui.c): touch -> kijelzo 10 s-ig; rovid erintes lapoz (T max / SOC / V),
  *    hosszu erintes hibakod. Merites kozben az RGB-LED a toltottseget mutatja.
  *    Kijelzo + LED + 5V-rail KI, ha nem kell.
  *  - Naplo (ritka, esemeny-alapu): merites eleje 5x1 s, >log_hi_ma (15 A) 1 s-onkent,
  *    lekapcsolas elott, toltes kezdete/vege.
- *  - UART csak rakotott adapterrel, csak olvasas (console.c).
- *  - Alvas (STOP), ebresztes touch / merites / toltes. A gyorsulasmero power-down.
+ *  - UART csak rakotott adapterrel; parameter-iras es naplo-torles nincs (console.c).
+ *  - Alvas (STOP), ebresztes touch / merites / tolto radugasa (PB1). Rakotott UART-adapterrel nem alszik.
+ *    A gyorsulasmero power-down.
  *
  * ⚠️ ÉLES PAKKON csak ellenorzott kuszobokkel! A shunt (P_RSENSE_UOHM) es az
  * aram-elojel (BQ_CHG_SIGN) meg nincs kalibralva. Lasd README/STATUS. */
@@ -46,8 +47,8 @@ static long labs_l(long v) { return v < 0 ? -v : v; }
 static int g_sf_ok = 0;
 
 /* ---- naplo-rekordok (CLAUDE.md: a TÍPUST a HOSSZ azonositja) ----
- *  39 B  = pillanatkep;  4 B = esemeny ASCII ("BOOT","DSG+","DSG-","CUT ","CHG+","CHG-","MOD+","MOD-","WDG ");
- *   8 B  = ertek-rekord: 4 ASCII tag + int32 (health.h: IMB=/DRF=/SAG=/RBL+/RBL-/TOP=, CAP=) */
+ *  39 B  = pillanatkep;  4 B = esemeny ASCII ("BOOT","DSG+","DSG-","CUT ","CHG+","CHG-","MOD+","MOD-","WDG ","ACK ","SLP!");
+ *   8 B  = ertek-rekord: 4 ASCII tag + int32 (health.h: IMB=/DRF=/SAG=/RBL+/RBL-/LBL+/LBL-/TOP=/DTC=, CAP=) */
 #define SNAP_LEN 39
 static void log_snapshot(int bq_ok) {
     if (!g_sf_ok) return;
@@ -130,16 +131,21 @@ static void fets_manage(int bq_ok, int cut_logged) {
 #define XR_RETRY_MS 3000u
 static uint32_t g_bqtrip_since = 0;
 static int g_bqtrip = 0;
+#define BQ_OC_ACK_MS 10000u   /* nyugtazott OCD/SCD: 60 s helyett 10 s, de azonnal soha (zarlat!) */
+static int g_oc_ack = 0;
 static void bq_trip_retry(int bq_ok, uint32_t now) {
     if (!bq_ok) return;
     uint8_t st = bq_sys_stat() & (BQ_STAT_OCD | BQ_STAT_SCD | BQ_STAT_OV | BQ_STAT_UV |
                                   BQ_STAT_OVRD | BQ_STAT_XREADY);
-    if (!st) { g_bqtrip = 0; return; }
+    if (!st) { g_bqtrip = 0; g_oc_ack = 0; return; }
     if (!g_bqtrip) { g_bqtrip = 1; g_bqtrip_since = now; return; }
     uint32_t dt = now - g_bqtrip_since;
     uint8_t clr = 0;
     if (dt >= XR_RETRY_MS)       clr |= st & (BQ_STAT_XREADY | BQ_STAT_OVRD);
-    if (dt >= BQ_OC_RETRY_MS) clr |= st & (BQ_STAT_OCD | BQ_STAT_SCD);
+    if (dt >= (g_oc_ack ? BQ_OC_ACK_MS : BQ_OC_RETRY_MS)) {
+        clr |= st & (BQ_STAT_OCD | BQ_STAT_SCD);
+        g_oc_ack = 0;
+    }
     if (dt >= BQ_FAULT_RETRY_MS) {
         if (!fault_cell_uv_latched()) clr |= st & BQ_STAT_UV;
         if (!fault_cell_ov_latched()) clr |= st & BQ_STAT_OV;
@@ -148,12 +154,33 @@ static void bq_trip_retry(int bq_ok, uint32_t now) {
 }
 
 /* A LIS3DH gyorsulasmero nem kell, de a panelon marad: power-down (CTRL_REG1 ODR=0).
- * A REGOUT soha nem kapcsol le, ezert egy korabbi FW (pl. bms_debug 100 Hz) beallitasa
+ * A REGOUT soha nem kapcsol le, ezert egy korabbi FW (pl. a debug FW 100 Hz-es) beallitasa
  * megmaradna -> kifejezetten leallitjuk. Mindket lehetseges cimre (0x18/0x19). */
 static void accel_power_down(void) {
     static const uint8_t cmd[2] = { 0x20, 0x07 };
     i2c_tx(0x19, cmd, 2);
     i2c_tx(0x18, cmd, 2);
+}
+
+/* ---- alvas-engedely ----
+ * STOP-ba csak akkor megy, ha ebben a boot-ban mar latott RTC-megszakitast (onproba, ebren): enelkul a
+ * watchdog alvas kozben ujrainditana. Watchdog-reset utan a kovetkezo bootig egyaltalan nem alszik.
+ * Sikertelen onproba: "SLP!" a naploban, a FW ebren marad es minden mas mukodik. */
+enum { SLP_UNTESTED = 0, SLP_OK, SLP_OFF };
+static int g_sleep = SLP_UNTESTED;
+static void sleep_state(int st) {
+    g_sleep = st;
+    con_sleep_text(st == SLP_OK ? "ok" : st == SLP_OFF ? "DISABLED (watchdog reset or RTC test failed)" : "not tested yet");
+}
+static int sleep_allowed(void) {
+    if (g_sleep != SLP_UNTESTED) return g_sleep == SLP_OK;
+    wdg_kick();
+    int w = pwr_rtc_test(2);
+    wdg_kick();
+    if (w > 0 && (w & (int)PWR_WAKE_RTC)) { sleep_state(SLP_OK); return !(w & ~(int)PWR_WAKE_RTC); }
+    sleep_state(SLP_OFF);
+    log_event("SLP!");
+    return 0;
 }
 
 /* ================= belepes ================= */
@@ -170,6 +197,7 @@ int main(void) {
     /* SPI-flash: naplo (1. szektortol) + bq-parameter blokk (0. szektor) */
     g_sf_ok = (log_init() == 0);
     bqp_load(g_sf_ok);
+    chg_lb_init();
     log_event("BOOT");
 
     const bqp_t *bp = bqp_get();
@@ -193,7 +221,8 @@ int main(void) {
     long pk = 0, cu = 0; int soc = -1, tmax = 0, tok = 0;
 
     /* watchdog: minden init utan indul (a hosszabb boot-lepesek ne resetelhessenek) */
-    if (wdg_caused_reset()) { log_event("WDG "); health_set_wdg(); }
+    sleep_state(SLP_UNTESTED);
+    if (wdg_caused_reset()) { log_event("WDG "); health_set_wdg(); sleep_state(SLP_OFF); }
     wdg_start();
 
     for (;;) {
@@ -202,6 +231,21 @@ int main(void) {
 
         ui_poll(now);
         con_poll();
+
+        /* hiba-nyugtazas: 3 gyors rovid erintes a hibamenuben, vagy 'q' a konzolon */
+        if (ui_ack_take() | con_ack_take()) {
+            uint32_t was = fault_code_mask(chg_lowcut());
+            fault_ack();
+            g_oc_ack = 1;
+            int again = chg_restart();
+            log_event("ACK ");
+            if (uart_on()) {
+                uart_puts("ACK: errors were");
+                for (int i = 1; i < 32; i++) if (was & (1u << i)) { uart_puts(" E"); uart_u32((uint32_t)i); }
+                uart_puts(was ? "" : " none");
+                uart_puts(again ? ", FULL released\r\n" : "\r\n");
+            }
+        }
 
         if (now - last_1s >= 1000u) {
             last_1s = now;
@@ -226,7 +270,7 @@ int main(void) {
             uint32_t ev = chg_tick(bq_ok, cu, soc_fused());
             if (bq_ok) {
                 uint32_t cap = soc_cc_update(chg_rest_s(), pk);   /* integralas: 250 ms-os utem */
-                if (cap) log_value("CAP=", (int32_t)cap);
+                if (cap) { log_value("CAP=", (int32_t)cap); bqp_cap_save(cap); }
             }
             soc  = bq_ok ? soc_fused() : -1;
             int cut_logged = 0;
@@ -248,7 +292,8 @@ int main(void) {
 
             /* idle-figyelo */
             int active = (labs_l(cu) >= (long)cfg_get(P_SLEEP_CURRENT_MA))
-                       || pwr_touch() || pwr_load_demand() || pwr_charge_present()
+                       || pwr_touch() || pwr_load_demand()   /* a PB1 szintje NEM: csak az ele ebreszt */
+                       || uart_on()                          /* adapterrel ebren: a konzol es a naplozo hasznalhato */
                        || ui_display_on() || chg_busy() || chg_discharging()
                        || fault_ocd_active();          /* OCD: ebren marad a piros LED-jelzeshez */
             if (active) idle_since = now;
@@ -279,6 +324,7 @@ int main(void) {
 
         /* ---- elalvas? ---- */
         if ((now - idle_since) >= cfg_get(P_AWAKE_TIMEOUT_S) * 1000u) {
+            if (!sleep_allowed()) { idle_since = millis(); continue; }
             q15_off();                                    /* alvasban a Q15 SOHA BE */
             if (bq_ok && !chg_rest_balancing()) chg_bal_off();   /* a nyugalmi balansz alvasban is megy */
             ui_all_off();                                /* kijelzo/LED/5V KI */
@@ -299,7 +345,7 @@ int main(void) {
                     chg_rest_tick(bq_ok, ci, WDG_SLEEP_WAKE_S);
                     soc_cc_integrate((long)BQ_CHG_SIGN * ci, WDG_SLEEP_WAKE_S * 1000u);
                     uint32_t cap = soc_cc_update(chg_rest_s(), bq_pack_mv());
-                    if (cap) log_value("CAP=", (int32_t)cap);
+                    if (cap) { log_value("CAP=", (int32_t)cap); bqp_cap_save(cap); }
                     fault_eval(bq_ok);
                     fets_manage(bq_ok, 0);
                     log_health_events(bq_ok);
@@ -307,7 +353,7 @@ int main(void) {
                 }
                 uint32_t sl = cfg_get(P_SLEEP_LOG_S);
                 if (sl && (slog_acc += WDG_SLEEP_WAKE_S) >= sl) { slog_acc = 0; log_snapshot(bq_ok); }
-                if (pwr_touch() || pwr_load_demand() || pwr_charge_present()) break;
+                if (pwr_touch() || pwr_load_demand()) break;
             }
 
             /* ---- ebredes ---- */

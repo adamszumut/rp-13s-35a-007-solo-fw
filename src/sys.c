@@ -12,6 +12,7 @@ uint32_t millis(void) { return g_ms; }
 static uint32_t g_sleep_s = 0;
 uint32_t uptime_s(void) { return g_ms / 1000u + g_sleep_s; }
 void sys_add_sleep_s(uint32_t s) { g_sleep_s += s; }
+uint32_t sys_slept_s(void) { return g_sleep_s; }
 
 /* --- szinkronizalt ido (ESP unix + SysTick) --- */
 static volatile uint32_t g_epoch_base = 0;

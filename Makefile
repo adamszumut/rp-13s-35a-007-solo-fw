@@ -29,7 +29,7 @@ LDFLAGS := -Wl,--gc-sections -T $(LD) -Wl,-Map=$(BUILD)/$(TARGET).map
 
 all: $(BUILD)/$(TARGET).bin
 
-$(BUILD)/$(TARGET).elf: $(SRC) $(LD)
+$(BUILD)/$(TARGET).elf: $(SRC) $(wildcard src/*.h) $(LD)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(SRC)
 	$(SIZE) $@

@@ -40,6 +40,10 @@ int he_pop(hev_t *e) {
 
 uint16_t health_flags(void) { return s_flags; }
 void health_set_wdg(void) { s_flags |= HF_WDG; }
+void health_ack(void) {
+    s_flags = 0;
+    for (int i = 0; i < NCELL; i++) s_drift_strk[i] = s_weak_strk[i] = 0;
+}
 void health_charge_start(void) { s_flags &= (uint16_t)~HF_WDG; }
 
 static void any_strike(const uint8_t *strk, uint8_t lim, uint16_t flag) {

@@ -18,7 +18,8 @@
  *   "SAG=" merites-eleji beeses: (legjobban eso cella << 16) | tobblet a medianhoz mV
  *   "RBL+" / "RBL-" nyugalmi balanszolas eleje/vege: elteres mV
  *   "CAP=" megtanult kapacitas mAh
- *   "TOP=" toltes vegi elteres mV */
+ *   "TOP=" toltes vegi elteres mV
+ *   "DTC=" E18 gyors melegedes: (NTC indexe << 16) | emelkedes 0,01 °C (fault.c) */
 #ifndef HEALTH_H
 #define HEALTH_H
 #include <stdint.h>
@@ -41,5 +42,6 @@ void     health_set_wdg(void);
 void     health_push(const char *tag4, int32_t val);
 int      he_pop(hev_t *e);                  /* 1 = volt esemeny */
 uint16_t health_flags(void);
+void     health_ack(void);                   /* nyugtazas: E10..E13 torlese; uj meres ujra jelezhet */
 
 #endif

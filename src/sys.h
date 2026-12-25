@@ -11,6 +11,7 @@ void     delay_ms(uint32_t ms);
  * alvasban eltoltott idot a main az RTC-ebresztesekbol adja hozza (sys_add_sleep_s). */
 uint32_t uptime_s(void);
 void     sys_add_sleep_s(uint32_t s);
+uint32_t sys_slept_s(void);       /* ebbol alvasban toltott mp a boot ota */
 
 /* allapot-LED-ek: PF1=zold, PB0=kek, PB8=piros */
 void led_green_toggle(void);

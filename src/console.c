@@ -1,4 +1,4 @@
-/* console.c — csak-olvaso UART-konzol (lasd console.h). */
+/* console.c — UART-konzol (lasd console.h). */
 #include "console.h"
 #include "sys.h"
 #include "bq.h"
@@ -14,13 +14,17 @@
 
 static int s_hi_cnt = 0, s_lo_cnt = 0;
 static int s_stream = 1;
+static int s_ack = 0;
+static const char *s_sleep_txt = "";
+int  con_ack_take(void) { int a = s_ack; s_ack = 0; return a; }
+void con_sleep_text(const char *t) { s_sleep_txt = t; }
 
 static void put_i(long v) { if (v < 0) { uart_putc('-'); v = -v; } uart_u32((uint32_t)v); }
 static void nl(void) { uart_puts("\r\n"); }
 
 static void help(void) {
-    uart_puts("bms_custom console (read-only): h help | s status | p parameters | "
-              "l dump log | c status line on/off | g display-module probe\r\n");
+    uart_puts("bms_custom " FW_VERSION ": h help | s status | p parameters | l dump log | c status line on/off\r\n"
+              "  B balancing seconds per cell | W/w long rest balancing start/stop | q acknowledge faults\r\n");
 }
 
 void con_tick_1s(void) {
@@ -66,19 +70,8 @@ void con_status_line(void) {
     uart_puts(" MOD="); uart_putc(ui_module_present() ? '1' : '0');
     uart_puts(" rest="); put_i((long)chg_rest_s());
     if (chg_rest_balancing()) uart_puts(" RBAL");
-    nl();
-}
-
-/* 'g': kijelzo-modul proba nyersen (a PB14-hipotezis padon igazolasahoz) */
-static void probe(void) {
-    int r = pwr_touch_probe();
-    uart_puts("PB14 probe: pull-down="); uart_putc((r & PWR_TP_LVL_PD) ? '1' : '0');
-    uart_puts(" pull-up=");              uart_putc((r & PWR_TP_LVL_PU) ? '1' : '0');
-    uart_puts(r == PWR_TP_LVL_PU ? "  -> FLOATING (no module)"
-            : r == (PWR_TP_LVL_PD | PWR_TP_LVL_PU) ? "  -> driven HIGH (module present, not touched)"
-            : r == 0 ? "  -> driven LOW (module present, touched)" : "  -> ?? (PD=1 PU=0)");
-    uart_puts("  touch_pw="); uart_putc(pwr_touch_pw_on() ? '1' : '0');
-    uart_puts("  MOD="); uart_putc(ui_module_present() ? '1' : '0');
+    if (chg_lb_mode()) uart_puts(chg_lb_mode() == LB_AUTO ? " LBAL=AUTO" : " LBAL=MANUAL");
+    if (chg_cb_active()) uart_puts(" CBAL");
     nl();
 }
 
@@ -112,6 +105,11 @@ static void params(void) {
     uart_puts(" bal_on_s="); uart_u32(b->bal_on_s); uart_puts(" bal_off_s="); uart_u32(b->bal_off_s); nl();
     uart_puts("  chg_max_mv="); uart_u32(b->chg_max_mv); uart_puts(" dsg_min_mv="); uart_u32(b->dsg_min_mv);
     uart_puts("  (FW limits with headroom; bq HW limits: OV/UV above)"); nl();
+    uart_puts("  learned capacity (SPI-flash 0x000800): ");
+    if (bqp_cap_get()) { uart_u32(bqp_cap_get()); uart_puts(" mAh"); } else uart_puts("none");
+    uart_puts(", in use: "); uart_u32(soc_cap_mah());
+    uart_puts(soc_cap_from_flash() ? " mAh (saved)" : " mAh (cap_mah default / learning)"); nl();
+    uart_puts("sleep: "); uart_puts(s_sleep_txt); uart_puts(", slept "); uart_u32(sys_slept_s()); uart_puts(" s since boot"); nl();
     uart_puts(cfg_from_defaults() ? "config (internal flash): DEFAULT" : "config (internal flash): FLASH"); nl();
     for (int i = 0; i < P_COUNT; i++) { uart_puts("  "); uart_puts(cfg_name(i)); uart_puts("="); uart_u32(cfg_get(i)); nl(); }
 }
@@ -126,6 +124,8 @@ static void put_value(const char *tag, int32_t v) {
     else if ((tag[0] == 'I' && tag[1] == 'M') || (tag[0] == 'D' && tag[1] == 'R') ||
              (tag[0] == 'S' && tag[1] == 'A')) {                                      /* cella<<16|mV */
         uart_puts("cell="); put_i(((uint32_t)v >> 16) + 1); uart_puts(",mV="); put_i(v & 0xFFFF);
+    } else if (tag[0] == 'D' && tag[1] == 'T') {                                       /* DTC= */
+        uart_puts("TS"); put_i(((uint32_t)v >> 16) + 1); uart_puts(",rise_cC="); put_i(v & 0xFFFF);
     } else { uart_puts("mV="); put_i(v); }                                            /* RBL+/RBL-/TOP= */
 }
 
@@ -169,6 +169,15 @@ static void dump_log(void) {
     uart_puts("# records: "); uart_u32(n); nl();
 }
 
+/* balanszolt masodpercek cellankent + a feltoltes-szamlalo */
+static void bal_print(void) {
+    uart_puts("balance s since boot (C1..C13):");
+    for (int i = 0; i < 13; i++) { uart_putc(' '); uart_u32(chg_bal_sec(i)); }
+    uart_puts("\r\nfull charges since flashing: "); uart_u32((uint32_t)chg_lb_count());
+    uart_puts(chg_lb_count() >= 10 ? " (long balancing: manual only)" : " (long balancing after 1, 2, 5, 10)");
+    nl();
+}
+
 void con_poll(void) {
     int c = uart_getc_nb();
     if (c < 0) return;
@@ -178,7 +187,10 @@ void con_poll(void) {
         case 'p': params(); break;
         case 'l': dump_log(); break;
         case 'c': s_stream = !s_stream; break;
-        case 'g': probe(); break;
+        case 'B': bal_print(); break;
+        case 'W': chg_lb_manual(1); uart_puts("long balancing: ON (manual)\r\n"); break;
+        case 'w': chg_lb_manual(0); uart_puts("long balancing: OFF\r\n"); break;
+        case 'q': s_ack = 1; break;
         default: break;
     }
 }

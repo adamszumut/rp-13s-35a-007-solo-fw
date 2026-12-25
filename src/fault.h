@@ -31,6 +31,9 @@ enum { FL_OK = 0, FL_WARNING = 1, FL_FAULT = 2, FL_CRITICAL = 3 };
 #define FF_DSG_UT   (1u << 18)  /* kisutes: leghidegebb NTC < -20 °C        -> E14, DSG tiltva */
 #define FF_SENSE    (1u << 19)  /* E15 cellameres hihetetlen (< 1,0 V / > 4,5 V): szakadt vezetek? */
 
+#define FF_CHG_DT   (1u << 22)  /* E18 gyors melegedes toltes kozben -> CHG tiltva NYUGTAZASIG (16/17: bms-multi) */
+
+void     fault_ack(void);        /* nyugtazas (hibamenu 3 rovid erintes / konzol q): E18, E6, E10..E13 */
 void     fault_eval(int bq_ok);  /* beolvas + kiertekel -> szint+flagek + LED */
 uint8_t  fault_level(void);
 uint32_t fault_flags(void);
@@ -39,7 +42,7 @@ int      fault_dsg_ok(void);     /* 1 = a kisuto FET nyithato (nincs UV/OCD/SCD/
 int      fault_chg_ok(void);     /* 1 = a tolto FET nyithato (nincs OV/CHG_OC/OT/comm) */
 int      fault_cell_uv_latched(void); /* 1 = soft UV-retesz all (meg nem jott vissza hiszterezissel) */
 int      fault_cell_ov_latched(void); /* 1 = soft OV-retesz all */
-int      fault_code(int lowcut); /* kijelzo-hibakod 0..9 (0 = nincs), lasd fault.c */
-uint16_t fault_code_mask(int lowcut); /* minden aktiv kod: bit n = n. kod */
+int      fault_code(int lowcut); /* kijelzo-hibakod 0..18 (0 = nincs), lasd fault.c */
+uint32_t fault_code_mask(int lowcut); /* minden aktiv kod: bit n = n. kod */
 
 #endif

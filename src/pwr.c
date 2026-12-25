@@ -13,7 +13,7 @@
 #define RCC_APB1_PWREN (1u << 28)
 
 #define SYSCFG_BASE  0x40010000u
-#define SYSCFG_EXTICR3 REG32(SYSCFG_BASE + 0x10)
+#define SYSCFG_EXTICR1 REG32(SYSCFG_BASE + 0x08)
 #define SYSCFG_EXTICR4 REG32(SYSCFG_BASE + 0x14)
 #define RCC_APB2_SYSCFGEN (1u << 0)
 
@@ -25,9 +25,12 @@
 
 #define SCB_SCR      REG32(0xE000ED10u)
 #define SCR_SLEEPDEEP (1u << 2)
+#define SCB_ICSR     REG32(0xE000ED04u)
+#define ICSR_PENDSTCLR (1u << 25)
 #define NVIC_ISER    REG32(0xE000E100u)
 #define NVIC_ICPR    REG32(0xE000E280u)
 #define IRQ_RTC      2
+#define IRQ_EXTI0_1  5
 #define IRQ_EXTI4_15 7
 
 #define RCC_CSR      REG32(RCC_BASE + 0x24)   /* F0: 0x24 (a korabbi 0x54 hibas volt -> LSIRDY-varas orokre) */
@@ -52,7 +55,7 @@
 #define RTC_ISR_WUTF  (1u << 10)
 #define RTC_EXTI_LINE (1u << 20)
 
-#define BIT9   (1u << 9)
+#define BIT1   (1u << 1)
 #define BIT14  (1u << 14)
 #define BIT15  (1u << 15)
 
@@ -67,8 +70,27 @@ static int g_rail = 0;
 /* PB15 (touch_pw) allapot-tukor; alap: 0 (KI). */
 static int g_touch_pw = 0;
 
+static void pull(uint32_t port, int pin, uint32_t m) {     /* 0 = nincs, 1 = fel, 2 = le */
+    GPIO_PUPDR(port) = (GPIO_PUPDR(port) & ~(3u << (pin * 2))) | (m << (pin * 2));
+}
+
 void pwr_init(void) {
-    RCC_AHBENR |= RCC_IOPBEN | RCC_IOPCEN;
+    RCC_AHBENR |= RCC_IOPAEN | RCC_IOPBEN | RCC_IOPCEN | RCC_IOPFEN;
+
+    /* PB2 = meres-engedely (P+/toltoport osztok + 3 NTC tapja, docs/04): vegig KI, igy nem folyik
+     * rajtuk aram. A merest a bms_custom_debug tudja (`A`), itt nincs ADC. */
+    gpio_set(GPIOB_BASE, 2, 0);
+    gpio_mode(GPIOB_BASE, 2, 1);
+
+    /* Nem hasznalt, reszben lebego labak: analog mod (a lebego digitalis bemenet aramot vesz fel).
+     * PA0/PA4/PA5 NTC, PA1/PA7 osztok, PA3 gyorsulasmero INT, PA6 bekotetlen, PC13 Q10. */
+    {
+        static const uint8_t an[] = { 0, 1, 3, 4, 5, 6, 7 };
+        for (unsigned i = 0; i < sizeof an; i++) { pull(GPIOA_BASE, an[i], 0); gpio_mode(GPIOA_BASE, an[i], 3); }
+        gpio_mode(GPIOC_BASE, 13, 3);
+    }
+    /* PF0 = masodlagos cellavedelem tilto vonala: CSAK bemenet (R113-on at a tiltast hajtana) */
+    gpio_mode(GPIOF_BASE, 0, 0); pull(GPIOF_BASE, 0, 0);
 
     /* PC14 = 5V buck + CAN-izolator engedely; kimenet, alap: KI */
     gpio_mode(GPIOC_BASE, 14, 1);
@@ -76,7 +98,8 @@ void pwr_init(void) {
     g_rail = 0;
 
     /* Ebreszto-bemenetek */
-    gpio_mode(GPIOB_BASE, 9, 0);    /* PB9  tolto/power-present */
+    gpio_mode(GPIOB_BASE, 1, 0);  pull(GPIOB_BASE, 1, 0);   /* PB1 tolto (OK2), R143 lehuzza */
+    pull(GPIOB_BASE, 9, 0);  gpio_mode(GPIOB_BASE, 9, 3);   /* PB9 CAN-jel (OK1): nem hasznalt, lebegne -> analog */
     gpio_mode(GPIOC_BASE, 15, 0);   /* PC15 Load_DEC, active-low */
     gpio_mode(GPIOB_BASE, 14, 0);   /* PB14 touch, active-low */
 
@@ -92,7 +115,7 @@ void pwr_init(void) {
     g_touch_pw = 0;
 }
 
-void pwr_rail(int on) { g_rail = on ? 1 : 0; gpio_set(GPIOC_BASE, 14, on ? 1 : 0); }
+void pwr_rail(int on) { g_rail = on ? 1 : 0; gpio_set(GPIOC_BASE, 14, g_rail); }
 int  pwr_rail_on(void) { return g_rail; }
 
 void pwr_touch_pw(int on) { g_touch_pw = on ? 1 : 0; gpio_set(GPIOB_BASE, 15, on ? 1 : 0); }
@@ -121,7 +144,6 @@ int pwr_touch_probe(void) {
     return (lo ? PWR_TP_LVL_PD : 0) | (hi ? PWR_TP_LVL_PU : 0);
 }
 
-int pwr_charge_present(void) { return gpio_get(GPIOB_BASE, 9); }
 int pwr_load_demand(void)    { return !gpio_get(GPIOC_BASE, 15); } /* active-low */
 int pwr_touch(void)          { return !gpio_get(GPIOB_BASE, 14); } /* active-low */
 
@@ -129,19 +151,19 @@ int pwr_touch(void)          { return !gpio_get(GPIOB_BASE, 14); } /* active-low
 static void exti_arm(void) {
     RCC_APB2ENR |= RCC_APB2_SYSCFGEN;
 
-    /* EXTI9 -> PB (EXTICR3 [7:4]), EXTI14 -> PB (EXTICR4 [11:8]), EXTI15 -> PC (EXTICR4 [15:12]) */
-    SYSCFG_EXTICR3 = (SYSCFG_EXTICR3 & ~(0xFu << 4)) | (0x1u << 4);          /* PB9 */
+    /* EXTI1 -> PB (EXTICR1 [7:4]), EXTI14 -> PB (EXTICR4 [11:8]), EXTI15 -> PC (EXTICR4 [15:12]) */
+    SYSCFG_EXTICR1 = (SYSCFG_EXTICR1 & ~(0xFu << 4)) | (0x1u << 4);          /* PB1 */
     SYSCFG_EXTICR4 = (SYSCFG_EXTICR4 & ~((0xFu << 8) | (0xFu << 12)))
                    | (0x1u << 8)    /* PB14 */
                    | (0x2u << 12);  /* PC15 */
 
-    EXTI_RTSR |= BIT9;              /* PB9 tolto-jelenlet: felfuto el */
+    EXTI_RTSR |= BIT1;              /* PB1 tolto radugasa: felfuto el */
     EXTI_FTSR |= BIT14 | BIT15;     /* touch + merites: lefuto el (active-low) */
-    EXTI_IMR  |= BIT9 | BIT14 | BIT15;
-    EXTI_PR    = BIT9 | BIT14 | BIT15;   /* fuggo bitek torlese (write-1-clear) */
+    EXTI_IMR  |= BIT1 | BIT14 | BIT15;
+    EXTI_PR    = BIT1 | BIT14 | BIT15;   /* fuggo bitek torlese (write-1-clear) */
 
-    NVIC_ICPR = (1u << IRQ_EXTI4_15);
-    NVIC_ISER = (1u << IRQ_EXTI4_15);
+    NVIC_ICPR = (1u << IRQ_EXTI0_1) | (1u << IRQ_EXTI4_15);
+    NVIC_ISER = (1u << IRQ_EXTI0_1) | (1u << IRQ_EXTI4_15);
 }
 
 /* --- RTC(LSI) periodikus wakeup rtc_s masodpercenkent --- */
@@ -193,6 +215,15 @@ static int rtc_arm(uint32_t rtc_s) {
 static int s_rtc_fail = 0;
 int pwr_rtc_failed(void) { return s_rtc_fail; }
 
+int pwr_rtc_test(uint32_t rtc_s) {
+    g_pwr_wake = 0;
+    exti_arm();
+    if (rtc_arm(rtc_s) != 0) return -1;
+    uint32_t t0 = millis();
+    while (!(g_pwr_wake & PWR_WAKE_RTC) && (millis() - t0) < rtc_s * 1000u + 3000u) __asm__ volatile("wfi");
+    return (int)g_pwr_wake;
+}
+
 uint32_t pwr_stop(uint32_t rtc_s) {
     g_pwr_wake = 0;
 
@@ -214,7 +245,17 @@ uint32_t pwr_stop(uint32_t rtc_s) {
     PWR_CR = (PWR_CR & ~PWR_CR_PDDS) | PWR_CR_LPDS;
     SCB_SCR |= SCR_SLEEPDEEP;
 
-    __asm__ volatile("wfi");
+    /* SysTick-megszakitas KI: egy epp fuggo tick ne ebresszen azonnal (a hivo 10 s alvast konyvelne).
+     * A WFI tiltott megszakitasok mellett is felebred a fuggo IRQ-ra, ezert az ellenorzes es a WFI
+     * kozott erkezo el sem veszhet el (kulonben csak az RTC ebresztene). */
+    STK_CTRL &= ~STK_TICKINT;
+    SCB_ICSR  = ICSR_PENDSTCLR;
+    while (!g_pwr_wake) {
+        __asm__ volatile("cpsid i" ::: "memory");
+        if (!g_pwr_wake) __asm__ volatile("dsb\n wfi");
+        __asm__ volatile("cpsie i\n isb" ::: "memory");   /* itt fut le az ISR */
+    }
+    STK_CTRL |= STK_TICKINT;
 
     /* --- ebredes: HSI 8 MHz-rol indul ujra (F0 Stop-exit alapertelmezes) --- */
     SCB_SCR &= ~SCR_SLEEPDEEP;
@@ -223,13 +264,20 @@ uint32_t pwr_stop(uint32_t rtc_s) {
 }
 
 /* ====== megszakitas-kiszolgalok (a startup.c vektortablabol) ====== */
-void EXTI4_15_IRQHandler(void) {
-    uint32_t pr = EXTI_PR & (BIT9 | BIT14 | BIT15);
-    if (pr & BIT9)  g_pwr_wake |= PWR_WAKE_CHARGE;
+/* Kozos kiszolgalo az osszes vonalra: igy barmelyik vektoron jon is, a fuggo bit torlodik
+ * (nem torolt bit = vegtelen megszakitas). */
+static void exti_service(void) {
+    uint32_t pr = EXTI_PR & (BIT1 | BIT14 | BIT15);
+    /* tolto: az elso el utan maszkolva (ebren minden erintkezo-perges IRQ lenne);
+     * a kovetkezo elalvaskor az exti_arm() elesiti ujra */
+    if (pr & BIT1)  g_pwr_wake |= PWR_WAKE_CHARGE;
+    EXTI_IMR &= ~(pr & BIT1);
     if (pr & BIT14) g_pwr_wake |= PWR_WAKE_TOUCH;
     if (pr & BIT15) g_pwr_wake |= PWR_WAKE_LOAD;
     EXTI_PR = pr;                                /* write-1-clear */
 }
+void EXTI0_1_IRQHandler(void)  { exti_service(); }
+void EXTI4_15_IRQHandler(void) { exti_service(); }
 
 void RTC_IRQHandler(void) {
     RTC_WPR = 0xCA; RTC_WPR = 0x53;

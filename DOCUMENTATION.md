@@ -2,11 +2,11 @@
 
 Standalone (no CAN), sleeping BMS firmware for the **RP-13S-35A-007 V1.1** 48 V battery management
 board (built for the STM32F072CB + TI bq76940 analog front-end). Bare-metal C, no HAL. The package is marked
-`STM32L431CCT6`; over SWD both an STM32F07x (0x448) and a genuine STM32L43x (0x435) have been seen, and
-the firmware runs on both — see [STATUS.md](STATUS.md) §3.5.
+`STM32L431CCT6`; over SWD both an STM32F07x (0x448) and an STM32L43x (0x435) have been seen, and
+the firmware runs on both — see [STATUS.md](STATUS.md) §3.
 
 - Pack: **13S3P Samsung INR21700-50E** (5000 mAh per cell → **15 Ah**, 46.8 V nominal, 54.6 V at
-  the cells' 4.20 V limit — the firmware stops at 4.15 V, see §4).
+  the cells' 4.20 V limit, where the firmware stops, see §4).
 - Flashing the board and connector pinouts: [FLASHING.md](FLASHING.md).
 - Hungarian originals: [DOKUMENTACIO.md](DOKUMENTACIO.md), [FLASHELES.md](FLASHELES.md); development
   status and changelog: [STATUS.md](STATUS.md); comparison with other open bq769x0 firmwares:
@@ -32,7 +32,10 @@ the firmware runs on both — see [STATUS.md](STATUS.md) §3.5.
 | PB15 | touch IC supply | always on |
 | PF1 / PB0 / PB8 | RGB LED green / blue / red (active low) | powered from the 5 V rail |
 | PC15 | Load_DEC (active low) | wake-up source |
-| PB9 | "power present" (CAN side, pulled to GND) | wake-up source; not otherwise used |
+| PB1 | charger on the port (OK2 optocoupler, active high) | wake-up source, rising edge only; plug and unplug measured |
+| PB2 | enable for the P+ / charge-port dividers and 3 board NTCs | kept at 0, so they draw nothing |
+| PB9 | CAN activity (OK1 optocoupler) | unused, analog mode |
+| PF0 | secondary cell-protection lock line | input only, never drive it |
 | PA8 | Q15 (charge-port back-feed protection FET) | switched depending on current (§4.4) |
 
 - The **3.3 V rail comes from the bq76940 REGOUT** (powered by the cell stack): the MCU cannot switch
@@ -40,6 +43,8 @@ the firmware runs on both — see [STATUS.md](STATUS.md) §3.5.
 - The bq **ALERT pin is tied to GND**: no interrupt, the firmware polls.
 - Display, backlight, RGB LED and touch sensor sit on a **plug-in module**.
 - **Separate charge port** (C−) and discharge port (P−).
+- **Temperature sensors:** bq TS2 (R173) and TS3 (R193) sit on the back of the board. The cells are below it, behind a layer of
+  adhesive, so the sensors follow the cell temperature **with a delay** (not measured).
 
 ---
 
@@ -52,12 +57,12 @@ AWAKE (1 s cycle):
      measure (cells, pack V, current, NTCs) → evaluate faults → charge/discharge state machine
      → SoC (coulomb + OCV) → FETs per direction → log events → console line
      250 ms: current integration + Q15 · 100 ms: display/LED · continuously: touch
-     → 30 s idle (|I| < 150 mA, no charge/discharge/display/touch) → SLEEP
+     → 30 s idle (|I| < 150 mA, no charge/discharge/display/touch/UART adapter) → SLEEP
 SLEEP (STOP mode):
      FETs stay ON (the bq protects in hardware), display/LED/5 V off
      RTC wake every 10 s: watchdog refresh, current integration, rest logic
        (OCV anchor, cell health, resting balancing), fault evaluation
-     full wake-up: touch, Load_DEC, PB9, or |I| ≥ 150 mA
+     full wake-up: touch, Load_DEC, charger plugged in, or |I| ≥ 150 mA
 ```
 
 ---
@@ -82,12 +87,13 @@ SLEEP (STOP mode):
 
 | Layer | Charge (upper) | Discharge (lower) |
 |---|---|---|
-| FW normal limit (headroom) | `chg_max_mv` **4150 mV** → end of charge, "full" | `dsg_min_mv` **3150 mV** under load, 3 s → discharge off |
-| FW fault | **4175 mV** (midway to the bq OV) → E2 | same → E1 |
-| bq hardware (last line) | `cell_ov_mv` **4200 mV**, 1 s | `cell_uv_mv` **2900 mV**, 4 s |
+| FW normal limit | `chg_max_mv` **4200 mV** → end of charge, "full" | `dsg_min_mv` **3150 mV** under load, 3 s → discharge off |
+| FW fault | **4225 mV** (midway to the bq OV) → E2 | same → E1 |
+| bq hardware (last line) | `cell_ov_mv` **4250 mV**, 1 s | `cell_uv_mv` **2900 mV**, 4 s |
 | Current (bq hardware) | — | OCD `ocd_ma` **35 A / 320 ms**, SCD `scd_ma` **70 A / 100 µs** |
 | Current (FW) | `chg_oc_ma` 8 A, 2 s → charging blocked for 30 s | — |
 | Temperature (FW) | **0…45 °C** (coldest / hottest NTC) | **−20…60 °C** |
+| Fast heating (FW) | any NTC rises ≥ 5 °C within 10 minutes → charging blocked **until acknowledged** (E18) | — |
 | Cell measurement (FW) | < 1.0 V or > 4.5 V for 3 s → both directions blocked (E15) | same |
 
 Temperature blocks release 5 °C inside the limit. Without any valid NTC there is no temperature block.
@@ -96,7 +102,7 @@ Temperature blocks release 5 °C inside the limit. Without any valid NTC there i
 - **Discharge blocked:** UV (bq or FW), OCD, SCD, > 60 °C, < −20 °C, bq communication / XREADY,
   cell-measurement fault, 3 % SoC cut-off.
 - **Charge blocked:** OV (bq or FW), charge overcurrent, > 45 °C, **< 0 °C**, bq communication /
-  XREADY, cell-measurement fault, "full".
+  XREADY, cell-measurement fault, fast heating (E18), "full".
 - On UV charging stays allowed (otherwise an empty pack could not be charged); on OV discharging does.
 - `fet_enable=0` → monitor-only mode: the firmware never touches the FETs.
 
@@ -108,12 +114,24 @@ Temperature blocks release 5 °C inside the limit. Without any valid NTC there i
   **OCD/SCD after 60 s** (a persistent short must not hit the FETs every 10 s), UV/OV after 10 s and
   only once the firmware latch has released.
 
+**Acknowledging:** **3 quick short touches** in the error menu (at most 0.8 s apart), or `q` on the console. `E 0` is shown for
+1 s, then whatever is still active. Logged as `ACK `.
+
+| Fault | When acknowledged |
+|---|---|
+| E18 fast heating | cleared, charging may restart |
+| E6 charge overcurrent | cleared immediately |
+| E3 overcurrent, E4 short circuit | retried 10 s after the fault (60 s on its own) |
+| E10–E13 warnings | cleared; a new measurement may raise them again |
+| "full" state | released if no cell has reached `chg_max_mv`; does not count as a new charge |
+| E1, E2, E5, E7, E8, E14, E15 | **cannot be cleared** while the cause persists |
+
 ### 4.4 Q15 — charge-port back-feed protection
 When off, Q15 conducts only in the charging direction through its body diode, so the pack voltage
 does not appear on the charge connector. During charging the ~0.7 V diode drop produces heat, so the
 firmware switches Q15 on:
-- **ON:** charging allowed AND charge current ≥ 1000 mA on two consecutive 250 ms samples;
-- **OFF immediately:** < 300 mA, charging blocked, bq fault, before sleep.
+- **ON:** charging allowed AND charge current ≥ 500 mA on two consecutive 250 ms samples;
+- **OFF immediately:** < 200 mA, charging blocked, bq fault, before sleep.
 - ⚠️ Never drive PA8 permanently high: the pack voltage then appears on the charge port (a spark
   incident happened during development).
 
@@ -125,9 +143,9 @@ firmware switches Q15 on:
 | Console state | Meaning | Exit |
 |---|---|---|
 | `IDLE` | not charging | charge current > 150 mA for 3 s → `CHARGING` |
-| `CHARGING` | charging | current < `chg_end_ma` (500 mA) for 30 s, OR any cell ≥ 4150 mV |
+| `CHARGING` | charging | current < `chg_end_ma` (250 mA) for 30 s, OR any cell ≥ 4200 mV |
 | `TOPBAL` | end of charge, top not balanced → balancing | spread ≤ 15 mV, 2 h, or discharge starts |
-| `FULL` | full, charging blocked | highest cell < 4150 − 250 = 3900 mV |
+| `FULL` | full, charging blocked | highest cell < 4200 − 250 = 3950 mV |
 
 Discharge: discharge current > 150 mA for 2 s → `DISCHARGING`; below that for 5 s → end.
 
@@ -139,7 +157,8 @@ Discharge: discharge current > 150 mA for 2 s → `DISCHARGING`; below that for 
   from the average cell voltage (OCV curve). Under load the SoC therefore does not sag with voltage.
 - **Capacity learning:** between two rest anchors with ≥ 40 % OCV-SoC change,
   capacity = |ΔQ| / ΔSoC (accepted only within 50–150 % of the current value, ¼ weight). Initial
-  value `cap_mah` = **15000** (3 × 5000 mAh). The learnt value lives in RAM only (until reset).
+  value `cap_mah` = **15000** (3 × 5000 mAh). The learnt value is saved to sector 0 of the external SPI
+  flash (0x000800, §10.1) and restored after a reset if it is within 50–150% of `cap_mah`.
 - SoC is used by the display, the RGB LED, the 3 % cut-off and the log. Cell protection is independent
   of it.
 
@@ -148,11 +167,17 @@ voltage maps reliably to state of charge.
 
 ### 5.3 Balancing (bq internal FETs, cells selected by the firmware)
 - **End of charge (`TOPBAL`):** cell > 3900 mV and cell − lowest > 15 mV; duty-cycled 10 s on / 5 s
-  off (against heating). No balancing while charging current flows.
+  off (against heating), 2 h at most.
+- **While charging (`CBAL`), at low current only:** charge current below 1.5 A for 10 s (stops at once above 1.8 A); cell
+  > 3800 mV and > 30 mV above the lowest; highest cell still ≥ 50 mV below the charge limit; a valid NTC reading below 40 °C.
 - **At rest:** after 30 minutes at rest, if the spread > 30 mV and the highest cell > **3800 mV**
   (below that the OCV curve is flat and voltage differences reflect capacity, not state-of-charge
   differences); 50 s on / 10 s off, stops below 15 mV, max. 8 h per rest period.
   **Continues while the MCU sleeps.**
+- **Long balancing (`LBAL`):** the same, but it runs until the cells are even, for days if needed (at most 14 days of on-time).
+  Starts by itself after the **1st, 2nd, 5th and 10th completed charge** since flashing, afterwards only manually: `W` starts,
+  `w` stops. Paused by discharging or above 40 °C. A new charge cancels the automatic one, not the manual one. Survives a
+  reset; flashing a new build restarts the count.
 - Physically adjacent cells are never balanced at the same time (bq rule).
 
 ### 5.4 Cell health (warnings only — FETs are not switched off)
@@ -167,13 +192,17 @@ voltage maps reliably to state of charge.
 
 ## 6. Sleep, wake-up, watchdog
 - **Goes to sleep** after 30 s with |I| < 150 mA and no charging, discharging, end-of-charge
-  balancing, touch or active display.
+  balancing, touch, active display or connected UART adapter. **It never sleeps with an adapter connected**, so the
+  console and loggers stay usable.
+- **Self-test:** before the first sleep after boot the RTC interrupt is checked while awake. If it does not arrive, `SLP!` is
+  logged and the firmware stays awake. After a watchdog reset it does not sleep until the next boot either. See the `sleep:`
+  line of the `p` command.
 - **While asleep:** STOP mode; FETs on (the bq protects), Q15 off, display/LED/5 V off, touch IC
   powered. The RTC wakes the MCU every 10 s (see §2).
-- **Wakes up on:** touch (PB14), Load_DEC (PC15), PB9, or |I| ≥ 150 mA at an RTC wake.
+- **Wakes up on:** touch (PB14), Load_DEC (PC15), charger plugged in (PB1), or |I| ≥ 150 mA at an RTC wake.
 - **Watchdog (IWDG):** ~26 s (21–35 s due to LSI tolerance). Refreshed by the main loop when awake and
   by every RTC wake while asleep. If the RTC fails to start, the firmware uses light sleep (WFI)
-  instead of STOP, so there is no reset loop.
+  instead of STOP, so there is no reset loop. A processor fault (HardFault) restarts the MCU at once.
 
 ---
 
@@ -195,7 +224,7 @@ voltage maps reliably to state of charge.
 | discharging, SoC > 40 % | blue |
 | discharging, SoC > 10 % | red |
 | discharging, SoC ≤ 10 % | red blinking |
-| end-of-charge balancing | blue flash 0.3 s / 1.7 s |
+| end-of-charge balancing | blue flash 0.3 s on / 5 s off |
 | **overcurrent (OCD) trip** | **red: 3 quick flashes (0.2 s on / 0.2 s off), then a 1 s pause** — overrides everything; the firmware stays awake while it lasts (~60 s) |
 | otherwise | off |
 
@@ -222,7 +251,7 @@ PA9/PA10 are not routed to any connector — see [FLASHING.md](FLASHING.md) §5.
 - **Automatic detection:** PA10 has an internal pull-down; the adapter's idle TX level (HIGH) enables
   the console after 2 s (banner + help), 3 s of LOW disables it. Without an adapter PA9 is in analog
   mode and the console draws no power.
-- **Read-only:** parameters cannot be changed and the log cannot be erased from the console.
+- The console **cannot** change parameters, erase the log or switch the FETs.
 - ⚠️ With a live pack, connect only one USB device to the PC at a time (ST-Link OR UART adapter),
   otherwise a ground loop may form.
 
@@ -234,7 +263,9 @@ PA9/PA10 are not routed to any connector — see [FLASHING.md](FLASHING.md) §5.
 | `p` | parameters: bq block (SPI flash) + internal config |
 | `l` | dump the whole log (any key stops it) |
 | `c` | toggle the 1 s status line |
-| `g` | raw display-module probe (pull-down / pull-up level) |
+| `B` | seconds of balancing per cell since boot, and completed charges since flashing |
+| `W` / `w` | start / stop long balancing manually (§5.3) |
+| `q` | acknowledge faults (§4.3) |
 
 ### 8.3 Status line (every second)
 ```
@@ -257,10 +288,12 @@ V=51142 I=0 SOC=78 SOCv=78 Q=11700/15000 Tmax=2664 E=0 DSG=1 CHG=1 chg=IDLE Q15=
 | `MOD` | display module present |
 | `rest` | continuous rest time, s |
 | `RBAL` | shown while resting balancing is active |
+| `LBAL=AUTO` / `LBAL=MANUAL` | long balancing is in force |
+| `CBAL` | balancing while charging is active |
 
 ### 8.4 Immediate event lines
-Value events (`IMB=`, `RBL+`, `RBL-`, `TOP=`, `SAG=`, `DRF=`, `CAP=`) are printed **immediately** when they
-occur — **also while asleep** (from the RTC wake-up) — together with the 13 cell voltages:
+Value events (`IMB=`, `RBL+`, `RBL-`, `LBL+`, `LBL-`, `TOP=`, `SAG=`, `DRF=`, `DTC=`, `CAP=`) are printed **immediately** when
+they occur, together with the 13 cell voltages:
 ```
 # RBL+mV=34  cells mV: 3964 3959 3972 3973 3981 4090 4087 4089 4084 4090 4089 4093 4096
 ```
@@ -276,6 +309,20 @@ since boot (including sleep).
 ```
 (Cells are printed 1-based.)
 
+### 8.6 PC-side tools (in the main project, not part of this repository)
+- **`tools/bms_log.cmd`** — double-click to start: COM3, 1 s status lines + `s` every 5 s (full cell
+  map). Two files in `_work/logs/`: `bms_<time>_status.log` (every line with a timestamp) and
+  `bms_<time>_cells.csv` (13 cells, min/max/spread, TS1–3, V/I/SoC/E, load state).
+- In the `bms_log.cmd` window every key press goes straight to the BMS (`h` = help).
+- **`tools/bms_log_merit.cmd`** — the same plus an Atorch DL24P electronic load over BLE: by default
+  2 A for 5 minutes every 30 minutes. Limits: **max 3 A and max 160 W** (current = min(requested,
+  3 A, 160 W / pack V)); switched off at once if any cell < 3300 mV, error code ≠ 0, DSG=0, no BMS data
+  for 10 s, or the program exits. DL24 cut-off = 13 × 3.3 V − 0.5 V. Unplug the DL24 USB cable (BLE
+  only accepts commands then). Options: `--load-a`, `--load-on`, `--load-every`, `--cell-min`, `--port`.
+- **`_work/flashlog_decode.py`** — SPI flash dump decoder; detects the custom format automatically
+  (sector header `A5 5A`): bq block, learnt capacity, 39 B snapshots → `flashlog_custom_snap.csv`,
+  4/8 B events → `flashlog_custom_events.csv`. `--gyari` = factory firmware log.
+
 ---
 
 ## 9. Error codes
@@ -288,10 +335,11 @@ all of them can be stepped through in the error-code menu.
 | E4 | short circuit (SCD) | bq hardware, 70 A / 100 µs | bq opens discharge | bq bit cleared after 60 s |
 | E3 | discharge overcurrent (OCD) | bq hardware, 35 A / 320 ms | bq opens discharge; **red LED: 3 quick flashes + pause** | after 60 s |
 | E5 | over-temperature | hottest NTC > 45 °C (charge) / > 60 °C (discharge) | > 45 °C: charging blocked; > 60 °C: both | 5 °C below the limit |
+| E18 | fast heating while charging | any NTC rises ≥ 5 °C within 10 minutes | charging blocked | **only when acknowledged** (§4.3) |
 | E7 | bq fault | no response, or XREADY (internal fault) | both blocked | XREADY cleared after 3 s; communication restored |
 | E15 | cell-measurement fault | a cell < 1.0 V or > 4.5 V for 3 s (broken sense wire?) | both blocked | plausible readings |
 | E14 | too cold | coldest NTC < 0 °C (charge) / < −20 °C (discharge) | < 0 °C: charging blocked; < −20 °C: discharge too | 5 °C above the limit |
-| E2 | cell over-voltage | bq OV (4200 mV) or FW (4175 mV) | charging blocked | 100 mV below |
+| E2 | cell over-voltage | bq OV (4250 mV) or FW (4225 mV) | charging blocked | 100 mV below |
 | E1 | cell under-voltage | bq UV (2900 mV) or FW (3150 mV under load, 3 s) | discharge blocked | when charging starts (or resting cell ≥ 3500 mV) |
 | E6 | charge overcurrent | charge current > 8 A for 2 s | charging blocked for 30 s | retries after 30 s |
 | E8 | empty (SoC cut-off) | SoC ≤ 3 % while discharging for 5 s | discharge blocked | when charging starts |
@@ -302,7 +350,7 @@ all of them can be stepped through in the error-code menu.
 | E13 | watchdog reset happened | boot | warning only | next charge start |
 
 The code list is still a **proposal** and may change.
-Reaching the 4150 mV charge limit is **not a fault** but the normal "full" state.
+Reaching the 4200 mV charge limit is **not a fault** but the normal "full" state.
 
 ---
 
@@ -311,7 +359,7 @@ Reaching the 4150 mV charge limit is **not a fault** but the normal "full" state
 ### 10.1 Layout
 | Area | Content |
 |---|---|
-| sector 0 (0x000000, 4 KB) | bq parameter block (§11.1) |
+| sector 0 (0x000000, 4 KB) | bq parameter block (§11.1); 0x000100–0x0007FF the long-balancing counter; from 0x000800 the learnt capacity (256 × 8 B slots: `cap` u32 + `~cap` u32; the last valid slot counts; when all are used the sector is erased and the bq block and capacity are rewritten) |
 | from sector 1 | ring-buffer log; when full, the oldest sector is erased |
 
 Sector header: `magic(2) + seq(4, LE)`. Record: `AA 55 | ts(4, LE) | len(1) | payload(len) | csum(1)`,
@@ -321,12 +369,13 @@ identified by its length**, not by a type byte.
 ### 10.2 Record types
 | Length | Type | Content |
 |---|---|---|
-| 4 B | event | ASCII: `BOOT`, `WDG `, `CHG+`, `CHG-`, `DSG+`, `DSG-`, `CUT `, `MOD+`, `MOD-` |
+| 4 B | event | ASCII: `BOOT`, `WDG `, `CHG+`, `CHG-`, `DSG+`, `DSG-`, `CUT `, `MOD+`, `MOD-`, `ACK `, `SLP!` |
 | 8 B | value | 4 ASCII tag + int32 LE (below) |
 | 39 B | snapshot | below |
 
 Events: `CHG+`/`CHG-` charge start/end, `DSG+`/`DSG-` discharge start/end, `CUT ` discharge cut,
-`MOD+`/`MOD-` display module plugged/unplugged, `WDG ` watchdog reset.
+`MOD+`/`MOD-` display module plugged/unplugged, `WDG ` watchdog reset, `ACK ` faults acknowledged,
+`SLP!` sleep self-test failed.
 
 **Value records (8 B):**
 | Tag | Value |
@@ -336,6 +385,8 @@ Events: `CHG+`/`CHG-` charge start/end, `DSG+`/`DSG-` discharge start/end, `CUT 
 | `SAG=` | sag at discharge start: `(worst cell << 16) | excess over median mV` |
 | `TOP=` | spread at end of charge, mV |
 | `RBL+` / `RBL-` | resting balancing start / end, spread mV |
+| `LBL+` / `LBL-` | long balancing start / end, spread mV |
+| `DTC=` | E18: `(NTC index << 16) | rise in 0.01 °C` |
 | `CAP=` | learnt capacity, mAh |
 
 Cell indices are 0-based in the log (the console prints them 1-based).
@@ -360,18 +411,18 @@ and end, every second above **15 A** discharge, before a cut-off, at the end of 
 
 ## 11. Parameters
 
-### 11.1 bq block — SPI flash sector 0 (magic `BQP1`, v5, 76 B, CRC32)
+### 11.1 bq block — SPI flash sector 0 (magic `BQP1`, v6, 76 B, CRC32)
 An invalid or older block is replaced by the defaults; an out-of-range field falls back to its default.
 
 | Field | Default | Range | Meaning |
 |---|---|---|---|
-| `cell_ov_mv` / `ov_delay_s` | 4200 / 1 | 3600–4300 / 1–8 | bq hardware cell OV |
+| `cell_ov_mv` / `ov_delay_s` | 4250 / 1 | 3600–4300 / 1–8 | bq hardware cell OV |
 | `cell_uv_mv` / `uv_delay_s` | 2900 / 4 | 2000–3100 / 1–16 | bq hardware cell UV |
-| `chg_max_mv` | 4150 | 3600–4250, ≤ OV − 30 | FW charge limit ("full") |
+| `chg_max_mv` | 4200 | 3600–4250, ≤ OV − 30 | FW charge limit ("full"); the end of charge is at low current, the balancer evens the cells out after the charger stops |
 | `dsg_min_mv` | 3150 | 2800–3600, ≥ UV + 100 | FW discharge limit (under load, 3 s) |
 | `ocd_ma` / `scd_ma` | 35000 / 70000 | | bq OCD (320 ms) / SCD (100 µs), rounded to the shunt |
 | `chg_oc_ma` | 8000 | 0–100000 | FW charge overcurrent (0 = off) |
-| `chg_end_ma` | 500 | 50–5000 | end-of-charge current |
+| `chg_end_ma` | 250 | 50–5000 | end-of-charge current (an old default of 500 found in flash is treated as 250) |
 | `bal_enable` / `bal_min_mv` / `bal_delta_mv` | 1 / 3900 / 15 | | end-of-charge balancing |
 | `bal_on_s` / `bal_off_s` | 10 / 5 | | duty cycle of end-of-charge balancing |
 | `dsg_cut_soc` | 3 | 0–20 | SoC cut-off, % |
@@ -395,7 +446,7 @@ An invalid or older block is replaced by the defaults; an out-of-range field fal
 | `rbal_en` / `rbal_dmv` / `rbal_min_mv` | 1 / 30 / 3800 | resting balancing |
 | `imb_warn_mv` / `drift_mv` / `sag_warn_mv` | 100 / 15 / 60 | E10 / E11 / E12 thresholds |
 
-The console is read-only, so parameters are currently changed by editing the defaults in
+Parameters are changed by editing the defaults in
 `src/config.c` / `src/bqparam.c` and rebuilding.
 
 ---
@@ -407,17 +458,17 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_custom.hex -v -rst
 ```
 - Before the very first flash, removing the factory read protection (`-ob RDP=0xAA`)
   **permanently erases the factory firmware** — see [FLASHING.md](FLASHING.md).
-- When the bq block version changes (currently v5), the first boot overwrites sector 0 with the
-  new defaults.
+- When the bq block version changes (currently v6), the first boot overwrites sector 0 with the
+  new defaults (the learnt capacity is kept: the FW writes it back after the erase).
 
 ---
 
 ## 13. Known limitations
 - Without a valid NTC there is no temperature block (no cold-charge protection either).
+- The NTCs follow the cell temperature with a delay (§1). The E18 threshold has not been measured at 5 A charging.
 - OCD is 35 A / 320 ms; the continuous rating of a 3P 50E pack is ~29 A, sustained load between
   29 and 35 A is not limited by the firmware.
 - While asleep, coulomb counting takes one sample per 10 s (|I| < 150 mA there).
-- The learnt capacity is lost on reset.
 - The OCV curve is a generic 21700 curve, not measured for the 50E.
 - The sleep (STOP) current has not been measured.
 

@@ -11,19 +11,21 @@ live pack, only one USB device on the PC at a time.
 |---|---|---|
 | 1 | Start-up | ✅ done (2026-12-22) |
 | 2 | Display, touch, module | ✅ done (2026-12-22) |
-| 3 | Sleep + watchdog | ⏳ |
-| 4 | Discharge | ⏳ |
-| 5 | Charge | 🔄 in progress (2026-12-22) — see observations below |
+| 3 | Sleep + watchdog | ⏳ **the most important open test of 1.0.0-rc1** |
+| 4 | Discharge | ✅ at 2 A (2026-12-24); above 3 A ⏳ |
+| 5 | Charge | ✅ 0.6–5 A, ends at 4200 mV (2026-12-25, debug build) |
 | 6 | Rest logic (overnight) | ⏳ |
 | 7 | Full discharge (OCV curve, capacity) | ⏳ |
-| 8 | Protections | ⏳ partly (see there) |
+| 8 | Protections | E5 ✅ (2026-12-25, debug build), others ⏳ |
+| 9 | New balancing modes, acknowledge, E18 | ⏳ |
 
 ---
 
 ## 1. Start-up (5 min)
-- `p`: `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150 ocd_ma=35000 scd_ma=70000`,
+- `p`: `cell_ov_mv=4250 cell_uv_mv=2900 chg_max_mv=4200 dsg_min_mv=3150 ocd_ma=35000 scd_ma=70000`,
   `rbal_min_mv=3800`, `cap_mah=15000`, `log_hi_ma=15000`.
 - `s`: 13 plausible cell voltages, TS2/TS3 around room temperature, TS1 `--`, `E=0`.
+- `p`: `chg_end_ma=250`, `sleep: not tested yet`; the help starts with `bms_custom 1.0.0-rc1`.
 - `l`: the log ends with `BOOT`, **no** `WDG `.
 
 ## 2. Display, touch, module (10 min)
@@ -32,10 +34,9 @@ live pack, only one USB device on the PC at a time.
 - Module unplugged → `MOD=0` within ~3 s; plugged back → `MOD=1`, the display works on the next touch.
 
 ## 3. Sleep + watchdog (~15 min) — the most important new feature
-- After 30 s idle it goes to sleep (the status line stops).
-- Wait 5–10 minutes, then touch.
-- **Pass:** no `WDG ` and no new `BOOT` at the end of `l`, no `E13`, `rest=` has grown by the sleep
-  time. This proves the RTC wake-up and the watchdog refresh during sleep.
+- No charger, no load, at rest. Note the `slept` value of `p`, then **unplug the UART adapter**: it never sleeps with one connected.
+- Wait 5–10 minutes, touch (the display must switch on), plug the adapter back.
+- **Pass:** `sleep:` in `p` says `ok`, `slept` has grown by minutes, no `WDG `, `SLP!` or new `BOOT` at the end of `l`, no `E13`. This proves the RTC wake-up and the watchdog refresh during sleep.
 - If it keeps resetting here, fix that before any other test.
 
 ## 4. Discharge with an electronic load (~30 min)
@@ -47,12 +48,12 @@ live pack, only one USB device on the PC at a time.
 - 5 s after removing the load: `DSG-` + snapshot.
 
 ## 5. Charging from a bench supply (~1–2 h)
-- Supply 54.6 V, 2–5 A: `CHARGING`, `Q15=1` above 1 A.
+- Supply 54.6 V, 2–5 A: `CHARGING`, `Q15=1` above 0.5 A.
 - **Unplug the supply while charging:** `Q15=0` immediately; with a multimeter there is **no** pack
   voltage on the charge connector.
 - **Board heating:** at the same current, by touch or IR thermometer (compare with the factory firmware).
-- **End of charge:** as soon as any cell reaches ~4150 mV → stops, `TOPBAL` or `FULL`; the log shows
-  `CHG-` + snapshot, later `TOP=` + snapshot. No cell above 4150 mV, no `E2`.
+- **End of charge:** as soon as any cell reaches ~4200 mV → stops, `TOPBAL` or `FULL`; the log shows
+  `CHG-` + snapshot, later `TOP=` + snapshot. No cell above 4225 mV, no `E2`.
 - In `FULL` a charger left connected does not keep charging.
 
 **Observations (2026-12-22, 18:08 build, 5 A charging, SoC ~80 %):**
@@ -63,8 +64,8 @@ live pack, only one USB device on the PC at a time.
   after 30+ minutes, the imbalance is real → `E10` expected, and balancing takes several cycles.
 
 ## 6. Rest logic (overnight)
-- Rest overnight after a full charge; the adapter may stay connected.
-- **Console (also while asleep):** after 30 minutes a line `# IMB=cell=…,mV=…  cells mV: …`; if the
+- Rest overnight after a full charge. With the adapter connected it stays awake and the console shows the events.
+- **Console:** after 30 minutes a line `# IMB=cell=…,mV=…  cells mV: …`; if the
   spread > 30 mV and the highest cell > 3800 mV: `# RBL+mV=…`, at the end `# RBL-mV=…`, each followed by
   the 13 cell voltages.
 - **Log (`l`):** `IMB=`, `RBL+`, `RBL-`, each with a full snapshot (`SNAP`).
@@ -82,6 +83,12 @@ live pack, only one USB device on the PC at a time.
 - **Temperature (careful, optional):** while charging, warm the NTC area above 45 °C → `E5`, charging
   stops; a short burst of freeze spray on the NTC below 0 °C → `E14`, charging stops.
 - **Cell-measurement fault (`E15`):** do not test (it would require opening a cell tap).
+
+## 9. New balancing modes, acknowledge, E18
+- **Long balancing:** `W` → `LBAL=MANUAL`; after 30 minutes at rest also `RBAL`. The seconds in `B` grow. `w` stops it.
+- **Balancing while charging:** below 1.5 A, at 3.8–4.15 V, spread > 30 mV: `CBAL`.
+- **Acknowledge:** 3 quick short touches in the error menu, or `q` → `ACK: errors were …`, `ACK ` in the log.
+- **E18:** while charging, gently warm an NTC (≥ 5 °C within 10 minutes) → charging stops and restarts only when acknowledged.
 
 ## When is a full cell map (snapshot, 39 B) written to the log?
 | Occasion | Log |

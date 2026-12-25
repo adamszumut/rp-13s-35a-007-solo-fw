@@ -35,6 +35,47 @@ static uint32_t s_uv_cnt = 0;
 #define CHG_TMAX_C      45
 #define DSG_TMIN_C      (-20)
 #define TEMP_HYST_C     5
+/* GYORS MELEGEDES toltes kozben (user 2026-12-24): nem a homerseklet, hanem a valtozasa szamit.
+ * Minden ervenyes NTC-re kulon: ha a mostani ertek >= CHG_DT_CC-vel magasabb, mint az utolso ~10 perc
+ * legkisebb erteke -> CHG tiltva, es csak nyugtazasra (fault_ack) indul ujra.
+ * Meres (pakk, 2026-12-24): 1 A toltesnel <= 0,22 °C / 10 perc, 2 A meritesnel <= 0,38 °C / 10 perc.
+ * A fenti 0/45 °C hatar megmarad vegso halonak: a lassu melegedest ez a figyeles nem fogja meg. */
+#define CHG_DT_CC       500       /* 5,00 °C */
+#define CHG_DT_STEP_S   30u       /* mintavetel */
+#define CHG_DT_N        20        /* x 30 s = 10 perc */
+#define CHG_DT_TRIP_N   3u        /* ennyi egymas utani 1 s-os meres */
+static int16_t  s_dt_h[3][CHG_DT_N];
+static uint8_t  s_dt_n[3], s_dt_p[3];
+static uint32_t s_dt_t = 0, s_dt_cnt = 0;
+static int      s_dt_latched = 0;
+
+static void dt_reset(void) { for (int i = 0; i < 3; i++) s_dt_n[i] = s_dt_p[i] = 0; s_dt_t = 0; s_dt_cnt = 0; }
+
+/* 1 s-onkent */
+static void dt_eval(void) {
+    if (chg_state() != CS_CHARGING) { dt_reset(); return; }
+    int store = (s_dt_t == 0), hot = -1, rise = 0;
+    if (++s_dt_t >= CHG_DT_STEP_S) s_dt_t = 0;
+    for (int i = 0; i < 3; i++) {
+        int ok = 0, t = therm_ts_centiC(i, &ok);
+        if (!ok) { s_dt_n[i] = s_dt_p[i] = 0; continue; }      /* nincs NTC: elolrol */
+        int lo = t;
+        for (int k = 0; k < s_dt_n[i]; k++) if (s_dt_h[i][k] < lo) lo = s_dt_h[i][k];
+        if (t - lo >= CHG_DT_CC && t - lo > rise) { rise = t - lo; hot = i; }
+        if (store || !s_dt_n[i]) {
+            s_dt_h[i][s_dt_p[i]] = (int16_t)t;
+            s_dt_p[i] = (uint8_t)((s_dt_p[i] + 1) % CHG_DT_N);
+            if (s_dt_n[i] < CHG_DT_N) s_dt_n[i]++;
+        }
+    }
+    s_dt_cnt = (hot >= 0) ? s_dt_cnt + 1 : 0;
+    if (s_dt_cnt >= CHG_DT_TRIP_N && !s_dt_latched) {
+        s_dt_latched = 1;
+        health_push("DTC=", (int32_t)(((uint32_t)hot << 16) | (uint32_t)rise));
+        chg_abort();
+    }
+}
+
 /* cellameres-hihetoseg: szakadt balansz-/erzekelo-vezetek gyanuja */
 #define SENSE_MIN_MV    1000
 #define SENSE_MAX_MV    4500
@@ -139,6 +180,9 @@ void fault_eval(int bq_ok) {
         if (okc && t_under(tl, DSG_TMIN_C, s_prev & FF_DSG_UT)) { f |= FF_DSG_UT; raise(&lvl, FL_FAULT); }
     }
 
+    dt_eval();
+    if (s_dt_latched) { f |= FF_CHG_DT; raise(&lvl, FL_FAULT); }
+
     /* cella-egeszseg figyelmeztetesek (nem bontanak FET-et) */
     {
         uint16_t h = health_flags();
@@ -155,6 +199,14 @@ void fault_eval(int bq_ok) {
 
 }
 
+/* Csak a RETESZELT jelzeseket torli. Ami meg fennall (cella UV/OV, homerseklet-hatar, bq-kommunikacio,
+ * cellameres), azt a kovetkezo kiertekeles ujra jelzi: a vedelem nyugtazassal nem kerulheto meg. */
+void fault_ack(void) {
+    s_dt_latched = 0; dt_reset();
+    s_chgoc_latched = 0; s_chgoc_cnt = 0;
+    health_ack();
+}
+
 uint8_t  fault_level(void) { return s_level; }
 uint32_t fault_flags(void) { return s_flags; }
 int      fault_ocd_active(void) { return (s_flags & FF_BQ_OCD) != 0; }
@@ -168,7 +220,7 @@ int fault_dsg_ok(void) {
  * cellameres-hiba. */
 int fault_chg_ok(void) {
     return !(s_flags & (FF_BQ_COMM | FF_BQ_XR | FF_BQ_OV | FF_CELL_OV | FF_CHG_OC | FF_OT
-                        | FF_CHG_OT | FF_CHG_UT | FF_SENSE));
+                        | FF_CHG_OT | FF_CHG_UT | FF_SENSE | FF_CHG_DT));
 }
 
 /* Hibakod a kijelzohoz (hosszu erintes). JAVASLAT — a vegleges kodlista meg nyitott.
@@ -178,6 +230,7 @@ int fault_code(int lowcut) {
     if (f & FF_BQ_SCD)                 return 4;   /* zarlat */
     if (f & FF_BQ_OCD)                 return 3;   /* kisutesi tularam */
     if (f & (FF_OT | FF_CHG_OT))       return 5;   /* tulmelegedes */
+    if (f & FF_CHG_DT)                 return 18;  /* gyors melegedes toltes kozben */
     if (f & (FF_BQ_COMM | FF_BQ_XR))   return 7;   /* bq nem valaszol / belso hiba (XREADY) */
     if (f & FF_SENSE)                  return 15;  /* cellameres hihetetlen (szakadt vezetek?) */
     if (f & (FF_CHG_UT | FF_DSG_UT))   return 14;  /* tul hideg (toltes < 0 °C / kisutes < -20 °C) */
@@ -194,9 +247,9 @@ int fault_code(int lowcut) {
 }
 
 /* Az OSSZES aktiv hibakod bitmaszkja (bit n = n. kod) — a kijelzo hibamenujehez. */
-uint16_t fault_code_mask(int lowcut) {
+uint32_t fault_code_mask(int lowcut) {
     uint32_t f = s_flags;
-    uint16_t m = 0;
+    uint32_t m = 0;
     if (f & (FF_BQ_UV | FF_CELL_UV))   m |= 1u << 1;
     if (f & (FF_BQ_OV | FF_CELL_OV))   m |= 1u << 2;
     if (f & FF_BQ_OCD)                 m |= 1u << 3;
@@ -212,6 +265,7 @@ uint16_t fault_code_mask(int lowcut) {
     if (f & FF_WDG)                    m |= 1u << 13;
     if (f & (FF_CHG_UT | FF_DSG_UT))   m |= 1u << 14;
     if (f & FF_SENSE)                  m |= 1u << 15;
+    if (f & FF_CHG_DT)                 m |= 1u << 18;
     return m;
 }
 

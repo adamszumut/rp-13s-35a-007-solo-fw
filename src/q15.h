@@ -16,8 +16,11 @@
 #ifndef Q15_H
 #define Q15_H
 
-#define Q15_ON_MA     1000   /* e folott (+N minta) BE */
-#define Q15_OFF_MA     300   /* e alatt azonnal KI (hiszterezis) */
+#define Q15_ON_MA      500   /* e folott (+N minta) BE (user 2026-12-23: 1000 -> 500 mA; a body-dioda
+                                esese miatt az aram a dioda-uton nem mindig eri el az 1 A-t) */
+#define Q15_OFF_MA     200   /* e alatt azonnal KI (hiszterezis). 2026-12-24: 300 -> 200, hogy a 250 mA-es
+                                toltes-vege (chg_end_ma) alatt legyen: a Q15 KI diodaesese kulonben
+                                mar ~300 mA-nel lezarna a toltest */
 #define Q15_ON_N         2   /* ennyi egymas utani minta a kuszob folott */
 #define Q15_TICK_MS    250u
 

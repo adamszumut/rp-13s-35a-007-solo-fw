@@ -105,8 +105,8 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 
 ## 3. Ahol a bms_custom többet tud a referenciáknál
 
-- Kétrétegű cellahatár headroommal (FW 4150/3150 mV, bq 4200/2900 mV); a referenciák a
-  töltés-határt 4,20 V-ra teszik.
+- Kétrétegű cellahatár (FW 4200/3150 mV, bq 4250/2900 mV; 2026-12-23-ig FW 4150, bq 4200); a referenciák a
+  töltés-határt 4,20 V-ra teszik — ez 2026-12-23 óta egyezik.
 - Coulomb-számlálás **OCV-horgonnyal nyugalomban** és kapacitás-tanulással (a Libre Solar csak
   bootkor állít OCV-ből).
 - Cella-egészség figyelés: önkisülő cella (E11), nagy belső ellenállású cella (E12), nyugalmi

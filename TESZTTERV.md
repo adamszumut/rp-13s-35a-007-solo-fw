@@ -11,19 +11,21 @@ csak egy USB-eszköz legyen a PC-n.
 |---|---|---|
 | 1 | Indulás | ✅ kész (2026-12-22) |
 | 2 | Kijelző, touch, modul | ✅ kész (2026-12-22) |
-| 3 | Alvás + watchdog | ⏳ |
-| 4 | Merítés | ⏳ |
-| 5 | Töltés | 🔄 folyamatban (2026-12-22) — lásd a megfigyeléseket lent |
+| 3 | Alvás + watchdog | ⏳ **az 1.0.0-rc1 legfontosabb hátralévő próbája** |
+| 4 | Merítés | ✅ 2 A-en (2026-12-24); 3 A felett ⏳ |
+| 5 | Töltés | ✅ 0,6–5 A, vége 4200 mV-nál (2026-12-25, debug build) |
 | 6 | Nyugalmi logika (egy éjszaka) | ⏳ |
 | 7 | Teljes merítés (OCV-görbe, kapacitás) | ⏳ |
-| 8 | Védelmek | ⏳ részben (lásd ott) |
+| 8 | Védelmek | E5 ✅ (2026-12-25, debug build), a többi ⏳ |
+| 9 | Új balanszolások, nyugtázás, E18 | ⏳ |
 
 ---
 
 ## 1. Indulás (5 perc)
-- `p`: `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150 ocd_ma=35000 scd_ma=70000`,
+- `p`: `cell_ov_mv=4250 cell_uv_mv=2900 chg_max_mv=4200 dsg_min_mv=3150 ocd_ma=35000 scd_ma=70000`,
   `rbal_min_mv=3800`, `cap_mah=15000`, `log_hi_ma=15000`.
 - `s`: 13 hihető cellafeszültség, TS2/TS3 szobahő körül, TS1 `--`, `E=0`.
+- `p`: `chg_end_ma=250`, `sleep: not tested yet`; a súgó első sora `bms_custom 1.0.0-rc1`.
 - `l`: a napló végén `BOOT`, **nincs** `WDG `.
 
 ## 2. Kijelző, touch, modul (10 perc)
@@ -32,10 +34,9 @@ csak egy USB-eszköz legyen a PC-n.
 - Modul kihúzva ~3 s alatt `MOD=0`; visszadugva `MOD=1`, az első érintésre működik a kijelző.
 
 ## 3. Alvás + watchdog (~15 perc) — a legfontosabb új funkció
-- 30 s tétlenség után elalszik (a státuszsor leáll).
-- 5–10 perc várakozás, majd érintés.
-- **Jó, ha:** a `l` végén nincs `WDG ` és nincs új `BOOT`, nincs `E13`, a `rest=` az alvás idejével
-  együtt nőtt. Ez igazolja az alvás közbeni RTC-ébresztést és a watchdog-frissítést.
+- Töltő és terhelés nélkül, nyugalomban. Jegyezd fel a `p` `slept` értékét, majd **húzd le az UART-adaptert**: rákötve nem alszik.
+- 5–10 perc várakozás, érintés (a kijelzőnek be kell kapcsolnia), adapter vissza.
+- **Jó, ha:** a `p` `sleep:` sora `ok`, a `slept` percekkel nőtt, az `l` végén nincs `WDG `, `SLP!` és új `BOOT`, nincs `E13`. Ez igazolja az alvás közbeni RTC-ébresztést és a watchdog-frissítést.
 - Ha itt újraindulgat, a többi teszt előtt ezt kell javítani.
 
 ## 4. Merítés elektronikus terheléssel (~30 perc)
@@ -47,11 +48,11 @@ csak egy USB-eszköz legyen a PC-n.
 - A terhelés levétele után 5 s-mal `DSG-` + pillanatkép.
 
 ## 5. Töltés labortápról (~1–2 óra)
-- Labortáp 54,6 V, 2–5 A: `CHARGING`, 1 A felett `Q15=1`.
+- Labortáp 54,6 V, 2–5 A: `CHARGING`, 0,5 A felett `Q15=1`.
 - **Töltés közben a táp lehúzva:** `Q15=0` azonnal; multiméterrel a töltő-csatlakozón **nincs** pakkfeszültség.
 - **Panel-melegedés:** azonos áramnál tapintással vagy IR-hőmérővel (összevetés a gyári FW-vel).
-- **Töltés vége:** amint bármely cella eléri a ~4150 mV-ot → leáll, `TOPBAL` vagy `FULL`; a naplóban
-  `CHG-` + pillanatkép, később `TOP=` + pillanatkép. Egyik cella se menjen 4150 mV fölé, ne legyen `E2`.
+- **Töltés vége:** amint bármely cella eléri a ~4200 mV-ot → leáll, `TOPBAL` vagy `FULL`; a naplóban
+  `CHG-` + pillanatkép, később `TOP=` + pillanatkép. Egyik cella se menjen 4225 mV fölé, ne legyen `E2`.
 - `FULL` állapotban a rákötve hagyott töltő nem tölt tovább.
 
 **Megfigyelések (2026-12-22, a 18:08-as buildön, 5 A töltés, SOC ~80%):**
@@ -62,8 +63,8 @@ csak egy USB-eszköz legyen a PC-n.
   ha 30+ perc után is megvan, valódi eltérés → `E10` várható, és a kiegyenlítés több ciklus.
 
 ## 6. Nyugalmi logika (egy éjszaka)
-- Teljes töltés után egy éjszaka pihenés, az adapter rajta maradhat.
-- **Konzol (alvás közben is):** 30 perc után egy `# IMB=cell=…,mV=…  cells mV: …` sor; ha az eltérés
+- Teljes töltés után egy éjszaka pihenés. Rákötött adapterrel ébren marad, és a konzol is mutatja az eseményeket.
+- **Konzol:** 30 perc után egy `# IMB=cell=…,mV=…  cells mV: …` sor; ha az eltérés
   > 30 mV és a legnagyobb cella > 3800 mV: `# RBL+mV=…`, a végén `# RBL-mV=…`, mindegyik után a 13 cella.
 - **Napló (`l`):** `IMB=`, `RBL+`, `RBL-`, mindegyik mellett teljes pillanatkép (`SNAP`).
 - Reggel `SOC` ≈ `SOCv`, nincs `WDG `.
@@ -80,6 +81,12 @@ csak egy USB-eszköz legyen a PC-n.
 - **Hőmérséklet (óvatosan, el is hagyható):** töltés közben az NTC környékét langyosítva > 45 °C →
   `E5`, a töltés leáll; hűtőspray röviden az NTC-re < 0 °C → `E14`, a töltés leáll.
 - **Cellamérés-hiba (`E15`):** nem tesztelendő (cellacsapot kellene megbontani).
+
+## 9. Új balanszolások, nyugtázás, E18
+- **Hosszú balansz:** `W` → `LBAL=MANUAL`; 30 perc nyugalom után `RBAL` is. A `B` másodpercei nőnek. `w` leállítja.
+- **Töltés közbeni balansz:** 1,5 A alatti töltésnél, 3,8–4,15 V közt, ha az eltérés > 30 mV: `CBAL`.
+- **Nyugtázás:** hibamenüben 3 gyors rövid érintés, vagy `q` → `ACK: errors were …`, a naplóban `ACK `.
+- **E18:** töltés közben az NTC óvatos langyosítása (≥ 5 °C 10 percen belül) → a töltés leáll, lehűlés után is csak nyugtázásra indul.
 
 ## Mikor kerül teljes cellatérkép (pillanatkép, 39 B) a naplóba?
 | Alkalom | Napló |

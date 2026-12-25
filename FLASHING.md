@@ -91,7 +91,7 @@ What it does:
 | Path | Status |
 |---|---|
 | Update, STM32L43x | **verified** on the pack's board (2026-12-23) |
-| Update, STM32F07x | implemented, not yet tested on a board |
+| Update, STM32F07x | implemented, not yet tested on a board (the command-line way is proven, 2026-12-25) |
 | Factory FW erase, both MCUs | implemented, not yet tested on a board — for the first flash §3 is the proven way for now |
 
 Troubleshooting:
@@ -108,10 +108,8 @@ Troubleshooting:
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```
    Expected: `Device ID : 0x448` (`STM32F07x`) **or** `Device ID : 0x435` (`STM32L43xxx/STM32L44xxx`).
-   > The MCU package is marked **STM32L431CCT6** in both cases. On the earlier test board the silicon
-   > was an **STM32F07x (Cortex-M0, 128 KB)**, on the pack's board a **genuine STM32L43x (Cortex-M4,
-   > 256 KB)**. The firmware is built for the F072 and runs on the pack's L43x board too; why this works
-   > is not yet explained ([STATUS.md](STATUS.md) §3.5).
+   > The MCU package is marked **STM32L431CCT6** in both cases, but the chip inside may differ from board to board.
+   > Details: [STATUS.md](STATUS.md) §3.
 3. **Remove the read protection — THIS ERASES THE FACTORY FIRMWARE, IRREVERSIBLY:**
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
@@ -131,7 +129,9 @@ If you get `Unable to get core ID`, check the wiring and try again.
 On the first start the firmware writes the new bq parameters to sector 0 of the external SPI flash
 (if their version changed) and logs a `BOOT` event.
 
-## 5. Connecting the UART console (optional, read-only)
+Flashing a new build interrupts any balancing in progress and restarts the long-balancing count.
+
+## 5. Connecting the UART console (optional)
 The USART1 pins (PA9/PA10) are **not routed to any connector** — solder thin wires directly to the
 MCU pins:
 
@@ -146,12 +146,13 @@ MCU pins:
   detected after 2 s). Commands and output: [DOCUMENTATION.md](DOCUMENTATION.md) §8.
 
 ## 6. Checks after flashing
-1. Console `p`: `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150 ocd_ma=35000
+1. Console `p`: `cell_ov_mv=4250 cell_uv_mv=2900 chg_max_mv=4200 dsg_min_mv=3150 ocd_ma=35000
    scd_ma=70000`.
 2. Console `s`: 13 plausible cell voltages (3.0–4.2 V), `E=0`.
 3. A touch switches the display on with the state of charge.
 4. With a small load (1–2 A) the status line shows `DISCHARGING` and a negative `I`.
-5. After 30 s idle it goes to sleep; a few minutes later there is still no `WDG ` in the log (`l`).
+5. Unplug the UART adapter (it never sleeps with one connected), wait a few minutes, plug it back and touch the display.
+   The `sleep:` line of `p` must say `ok`, `slept` must have grown, and there must be no new `WDG ` in the log (`l`).
 
 ## 7. Values to adapt to your pack
 The firmware is configured for a **13S3P Samsung INR21700-50E** pack (15 Ah, OCD 35 A). For other

@@ -87,7 +87,7 @@ Mit csinál:
 | Ág | Állapot |
 |---|---|
 | Frissítés, STM32L43x | **igazolva** a pakk paneljén (2026-12-23) |
-| Frissítés, STM32F07x | megírva, panelon még nem próbálva |
+| Frissítés, STM32F07x | megírva, panelon még nem próbálva (parancssorból igazolt, 2026-12-25) |
 | Gyári FW törlése, mindkét MCU | megírva, panelon még nem próbálva — első felíráshoz egyelőre a §3 a biztos út |
 
 Hibakeresés:
@@ -104,10 +104,8 @@ Hibakeresés:
    STM32_Programmer_CLI -c port=SWD mode=UR
    ```
    Várt kimenet: `Device ID : 0x448` (`STM32F07x`) **vagy** `Device ID : 0x435` (`STM32L43xxx/STM32L44xxx`).
-   > Az MCU tokján mindkét esetben **STM32L431CCT6** felirat van. A dokumentáció korábbi
-   > (teszt-)paneljén a szilícium **STM32F07x (Cortex-M0, 128 KB)** volt, a pakk paneljén viszont
-   > **valódi STM32L43x (Cortex-M4, 256 KB)**. A FW F072-re készült, és a pakk L43x-es paneljén is fut;
-   > hogy ez miért működik, még nincs tisztázva ([STATUS.md](STATUS.md) §3.5).
+   > Az MCU tokján mindkét esetben **STM32L431CCT6** felirat van, a benne lévő chip viszont panelenként eltérhet.
+   > Részletek: [STATUS.md](STATUS.md) §3.
 3. **Olvasásvédelem feloldása — EZ TÖRLI A GYÁRI FW-T, VISSZAFORDÍTHATATLANUL:**
    ```
    STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
@@ -127,7 +125,9 @@ Ha `Unable to get core ID` hibát kapsz, ellenőrizd a vezetékeket, és próbá
 Első indításkor a FW a külső SPI-flash 0. szektorába kiírja az új bq-paramétereket (ha a
 verziójuk változott), és `BOOT` eseményt ír a naplóba.
 
-## 5. UART-konzol bekötése (opcionális, csak olvasás)
+Az új build felírása megszakítja a folyamatban lévő balanszolást, és újraindítja a hosszú balanszolás számlálóját.
+
+## 5. UART-konzol bekötése (opcionális)
 Az USART1 lábai (PA9/PA10) a panelen **nincsenek kivezetve** — vékony vezetéket kell forrasztani
 közvetlenül az MCU lábaira:
 
@@ -142,12 +142,13 @@ közvetlenül az MCU lábaira:
   érzékeli). Parancsok és a kimenet leírása: [DOKUMENTACIO.md](DOKUMENTACIO.md) §8.
 
 ## 6. Ellenőrzés felírás után
-1. A konzolon a `p` paranccsal: `cell_ov_mv=4200 cell_uv_mv=2900 chg_max_mv=4150 dsg_min_mv=3150
+1. A konzolon a `p` paranccsal: `cell_ov_mv=4250 cell_uv_mv=2900 chg_max_mv=4200 dsg_min_mv=3150
    ocd_ma=35000 scd_ma=70000`.
 2. Az `s` paranccsal: 13 hihető cellafeszültség (3,0–4,2 V), `E=0`.
 3. Érintésre bekapcsol a kijelző a töltöttséggel.
 4. Kis terheléssel (pl. 1–2 A) a státuszsorban `DISCHARGING` és negatív `I`.
-5. 30 s tétlenség után elalszik; pár perc múlva sincs `WDG ` a naplóban (`l`).
+5. Húzd le az UART-adaptert (rákötött adapterrel nem alszik el), várj pár percet, majd dugd vissza és érintsd meg a
+   kijelzőt. A `p` `sleep:` sora `ok` legyen, a `slept` értéke nőjön, és ne legyen új `WDG ` a naplóban (`l`).
 
 ## 7. A pakkhoz igazítandó értékek
 A FW egy **13S3P Samsung INR21700-50E** pakkra van beállítva (15 Ah, OCD 35 A). Más cellához
