@@ -68,7 +68,7 @@ J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bq76940 + gyorsulásmérő busza). A felír�
 3. B+. A töltőt csak ezután csatlakoztasd.
 
 ## 2.5 Webes felírás (böngészőből)
-**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — asztali Chrome vagy Edge, ST-Link V2
+**https://adamszumut.github.io/rp-13s-35a-007-custom-fw/** — asztali Chrome vagy Edge, ST-Link V2
 (eredeti vagy klón), WebUSB. A forrás a repó `docs/` mappájában van (`index.html`, `flasher.js`; az
 ST-Link USB-réteg a webstlink projektből, MIT-licenc: `docs/lib/LICENSE-webstlink.txt`).
 

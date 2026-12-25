@@ -1,6 +1,6 @@
-# RP-13S-35A-007 BMS firmware — standalone, 13S 48 V e-scooter battery (bms_solo)
+# RP-13S-35A-007 custom BMS firmware — standalone, 13S 48 V e-scooter battery
 
-**English** · [Magyar leírás](#magyar) · [Web flasher](https://adamszumut.github.io/rp-13s-35a-007-solo-fw/)
+**English** · [Magyar leírás](#magyar) · [Web flasher](https://adamszumut.github.io/rp-13s-35a-007-custom-fw/)
 
 **Standalone (no CAN) replacement firmware for the RP-13S-35A-007 V1.1 13S (48 V) e-scooter battery
 BMS** (built for STM32F072 + TI bq76940; see the MCU variants below). The factory firmware only enables discharging after a handshake with
@@ -36,7 +36,7 @@ Default configuration: **13S3P Samsung INR21700-50E** (15 Ah). For other packs a
 ## Flashing
 
 **Web flasher (in the browser, nothing to install):
-https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — desktop Chrome or Edge, ST-Link V2, WebUSB.
+https://adamszumut.github.io/rp-13s-35a-007-custom-fw/** — desktop Chrome or Edge, ST-Link V2, WebUSB.
 It identifies the MCU, erases only the pages covered by the firmware (the internal config pages are
 kept), verifies and restarts. A separate, confirmation-protected step erases the factory firmware
 (read protection removal) the first time.
@@ -140,7 +140,7 @@ Alapbeállítás: **13S3P Samsung INR21700-50E** (15 Ah). Más pakkhoz az alapé
 ### Felírás (flashelés)
 
 #### Webes felírás (böngészőből, telepítés nélkül)
-**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — Chrome vagy Edge (asztali), ST-Link V2,
+**https://adamszumut.github.io/rp-13s-35a-007-custom-fw/** — Chrome vagy Edge (asztali), ST-Link V2,
 WebUSB. Az oldal felismeri az MCU-t, csak a firmware által lefedett lapokat törli (a belső
 config-lapok megmaradnak), felírás után ellenőriz és újraindít. Első alkalomra külön, megerősítéssel
 védett lépés törli a gyári FW-t (olvasásvédelem feloldása).

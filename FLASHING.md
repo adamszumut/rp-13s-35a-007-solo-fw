@@ -70,7 +70,7 @@ J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bus of the bq76940 and the accelerometer). N
 (B0 → B13), 3. B+. Connect the charger only after that.
 
 ## 2.5 Web flasher (in the browser)
-**https://adamszumut.github.io/rp-13s-35a-007-solo-fw/** — desktop Chrome or Edge, ST-Link V2
+**https://adamszumut.github.io/rp-13s-35a-007-custom-fw/** — desktop Chrome or Edge, ST-Link V2
 (genuine or clone), WebUSB. The source is in the repository's `docs/` folder (`index.html`,
 `flasher.js`; the ST-Link USB layer comes from the webstlink project, MIT license:
 `docs/lib/LICENSE-webstlink.txt`).
