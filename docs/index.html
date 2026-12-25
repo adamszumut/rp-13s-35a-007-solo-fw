@@ -1,13 +1,21 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bms_solo web flasher — RP-13S-35A-007</title>
+<title>RP-13S-35A-007 BMS firmware – 13S 48V e-scooter battery (STM32, bq76940)</title>
+<meta name="description" content="Open-source standalone firmware for the RP-13S-35A-007 (Jinyun Reypu) 13S 48 V e-scooter battery BMS. Enables discharge without the scooter CAN module. Flash it from the browser with an ST-Link V2.">
+<link rel="canonical" href="https://adamszumut.github.io/rp-13s-35a-007-solo-fw/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RP-13S-35A-007 BMS firmware – 13S 48V e-scooter battery (STM32, bq76940)">
+<meta property="og:description" content="Open-source standalone firmware for the RP-13S-35A-007 (Jinyun Reypu) 13S 48 V e-scooter battery BMS. Enables discharge without the scooter CAN module. Flash it from the browser with an ST-Link V2.">
+<meta property="og:url" content="https://adamszumut.github.io/rp-13s-35a-007-solo-fw/">
+<meta property="og:image" content="https://adamszumut.github.io/rp-13s-35a-007-solo-fw/img/j2_j1_board.jpg">
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#5d6778; --line:#dfe3ea; --acc:#1f6feb; --ok:#1a7f37; --warn:#9a6700; --err:#cf222e; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0f1218; --card:#171b23; --ink:#e6e9ef; --mute:#9aa4b2; --line:#2a303b; --acc:#4c8dff; --ok:#3fb950; --warn:#d29922; --err:#f85149; } }
   * { box-sizing: border-box; }
+  a { color: var(--acc); }
   body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
   main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
   header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
@@ -40,7 +48,7 @@
 <main>
 <header>
   <div>
-    <h1>bms_solo web flasher</h1>
+    <h1>RP-13S-35A-007 BMS firmware – web flasher</h1>
     <p class="sub" data-t="subtitle"></p>
   </div>
   <div class="lang"><button id="lang-hu">HU</button> <button id="lang-en">EN</button></div>
@@ -51,7 +59,7 @@
 <section>
   <h2><span class="step">1</span><span data-t="s1title"></span></h2>
   <div data-t="s1body"></div>
-  <img src="img/j2_j1_board.jpg" alt="J2 SWD and J1 on the BMS board">
+  <img src="img/j2_j1_board.jpg" alt="RP-13S-35A-007 V1.1 BMS board: J2 SWD header and J1 I2C header">
   <table>
     <tr><th>J2</th><th data-t="sig"></th><th data-t="clone"></th></tr>
     <tr><td>1 (□)</td><td>VBAT ≈3,3 V</td><td data-t="nc"></td></tr>
@@ -101,6 +109,25 @@
   <h2 data-t="logtitle"></h2>
   <div id="log"></div>
   <p class="note" data-t="after"></p>
+</section>
+
+<section id="about">
+  <div class="l-en" lang="en">
+    <h2>About the RP-13S-35A-007 BMS and this firmware</h2>
+    <p>The <b>RP-13S-35A-007 V1.1</b> (also written RP13S35A007 or RP-13S-35A) is a 13S, 48 V battery management board made by Jinyun Reypu (JINYUN REYPU ELECTRONIC) and used in e-scooter battery packs. It has a TI bq76940 analog front-end and an MCU marked STM32L431CCT6.</p>
+    <p><b>Typical symptom:</b> the pack is healthy, but there is no output outside the scooter. The factory firmware enables discharging only after a CAN handshake with the scooter or an external module.</p>
+    <p><b>bms_solo</b> replaces the factory firmware and runs the board as a standalone BMS without CAN: charge and discharge control, cell, current and temperature protection, balancing, state of charge, display, event log and a UART console. The default settings are for a 13S3P Samsung INR21700-50E pack; other packs need different settings.</p>
+    <p><b>Related pack:</b> the Jinyun Reypu RPH0002 (OKAI ES400B / ES600 scooters) comes from the same manufacturer. This firmware has <b>not been tested</b> on it.</p>
+    <p>Free for noncommercial use. <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw">Source code</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/blob/main/FLASHING.md">Flashing guide and pinouts</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/blob/main/DOCUMENTATION.md">Documentation and error codes</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/releases">Releases</a></p>
+  </div>
+  <div class="l-hu hidden" lang="hu">
+    <h2>Az RP-13S-35A-007 BMS-ről és a firmware-ről</h2>
+    <p>Az <b>RP-13S-35A-007 V1.1</b> (RP13S35A007 vagy RP-13S-35A alakban is írják) a Jinyun Reypu 13S-es, 48 V-os akkumulátor-felügyelő panelje, elektromos rollerek akkujában használják. TI bq76940 mérőchip és STM32L431CCT6 feliratú MCU van rajta.</p>
+    <p><b>Jellemző hibajelenség:</b> az akku ép, de a rolleren kívül nem ad ki feszültséget. A gyári firmware csak a rollerrel vagy egy külső modullal folytatott CAN-kézfogás után engedi a kisütést.</p>
+    <p>A <b>bms_solo</b> lecseréli a gyári firmware-t, és CAN nélkül, önálló BMS-ként működteti a panelt: töltés- és kisütésvezérlés, cella-, áram- és hőmérsékletvédelem, balanszolás, töltöttségmérés, kijelző, napló és UART-konzol. Az alapbeállítás 13S3P Samsung INR21700-50E pakkhoz való, más pakkhoz át kell állítani.</p>
+    <p><b>Rokon akku:</b> a Jinyun Reypu RPH0002 (OKAI ES400B / ES600 roller) ugyanattól a gyártótól származik. Ez a firmware azon <b>nincs kipróbálva</b>.</p>
+    <p>Nem kereskedelmi célra ingyenes. <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw">Forráskód</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/blob/main/FLASHELES.md">Felírás és lábkiosztás</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/blob/main/DOKUMENTACIO.md">Dokumentáció és hibakódok</a> · <a href="https://github.com/adamszumut/rp-13s-35a-007-solo-fw/releases">Kiadások</a></p>
+  </div>
 </section>
 
 <p class="note" data-t="footer"></p>
@@ -164,6 +191,8 @@ const $ = id => document.getElementById(id);
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = T[lang][el.dataset.t]; });
+  document.querySelectorAll('.l-hu').forEach(el => el.classList.toggle('hidden', lang !== 'hu'));
+  document.querySelectorAll('.l-en').forEach(el => el.classList.toggle('hidden', lang !== 'en'));
   $('lang-hu').classList.toggle('on', lang === 'hu');
   $('lang-en').classList.toggle('on', lang === 'en');
   checkConfirm();
