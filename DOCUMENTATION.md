@@ -1,4 +1,4 @@
-# bms_solo — firmware documentation (English)
+# bms_custom — firmware documentation (English)
 
 Standalone (no CAN), sleeping BMS firmware for the **RP-13S-35A-007 V1.1** 48 V battery management
 board (built for the STM32F072CB + TI bq76940 analog front-end). Bare-metal C, no HAL. The package is marked
@@ -402,8 +402,8 @@ The console is read-only, so parameters are currently changed by editing the def
 
 ## 12. Building and flashing
 ```
-make                      # STM32CubeCLT arm-none-eabi-gcc → build/bms_solo.hex
-STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
+make                      # STM32CubeCLT arm-none-eabi-gcc → build/bms_custom.hex
+STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_custom.hex -v -rst
 ```
 - Before the very first flash, removing the factory read protection (`-ob RDP=0xAA`)
   **permanently erases the factory firmware** — see [FLASHING.md](FLASHING.md).

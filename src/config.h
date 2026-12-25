@@ -1,4 +1,4 @@
-/* config.h — parameter-tar (bms_solo). Minden hangolhato ertek EGY tablaban
+/* config.h — parameter-tar (bms_custom). Minden hangolhato ertek EGY tablaban
  * (id -> {default,min,max}), belso flash ket-lapos ping-pong + CRC-vel.
  * Minden parameter uint32 -> egyseges GET/SET.
  *

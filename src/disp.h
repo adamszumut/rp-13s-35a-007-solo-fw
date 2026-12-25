@@ -1,4 +1,4 @@
-/* disp.h — TM1621 (HT1621-kompat.) kijelzo-meghajto (bms_solo).
+/* disp.h — TM1621 (HT1621-kompat.) kijelzo-meghajto (bms_custom).
  * Atvitel: a stm32_fw/src/dispfactory.c-bol portolt, BIZONYITOTT gyari init +
  * nem-invertalt 3-wire protokoll. Labak: PB11=CS, PB12=WR, PB13=DATA,
  * PB10=hatter (active-low). A kijelzo 5V-rol megy -> a PC14 rail LEGYEN BE.

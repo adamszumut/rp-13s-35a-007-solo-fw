@@ -1,6 +1,6 @@
-# bms_solo — összevetés a letöltött referencia-firmware-ekkel
+# bms_custom — összevetés a letöltött referencia-firmware-ekkel
 
-Átnézve 2026-12-22. Cél: hogyan kezelik a többiek az akkut, és hol viselkedik a bms_solo
+Átnézve 2026-12-22. Cél: hogyan kezelik a többiek az akkut, és hol viselkedik a bms_custom
 **másképp úgy, hogy az nem a mi panelunk sajátossága** (tehát érdemes lehet átvenni).
 
 ## Átnézett források (a fejlesztő gépén, a repónak nem része)
@@ -22,13 +22,13 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 
 ---
 
-## 1. Ahol a bms_solo eltér — ÉS érdemes lehet változtatni
+## 1. Ahol a bms_custom eltér — ÉS érdemes lehet változtatni
 
 ### 1.1 ⚠️ Nincs hidegtöltés-tiltás (és nincs hideg/meleg ablak irányonként)
 - **Referenciák:** Libre Solar: töltés **0…45 °C**, kisütés **−20…45 °C**, 5 °C hiszterézissel,
   irányonként külön hibabittel (`CHG_UNDERTEMP`, `CHG_OVERTEMP`, `DIS_UNDERTEMP`, `DIS_OVERTEMP`).
   Az Arduino-könyvtár is külön min/max töltési és kisütési hőfokot vár.
-- **bms_solo:** egyetlen túlhő-küszöb (60 °C), az mindkét irányt tiltja; **alsó határ nincs**.
+- **bms_custom:** egyetlen túlhő-küszöb (60 °C), az mindkét irányt tiltja; **alsó határ nincs**.
 - **Kockázat:** 0 °C alatti töltés lítiumot választ ki az anódon (maradandó kapacitásvesztés,
   rosszabb esetben belső zárlat). Télen tárolt rolleren ez valós eset.
 - **Javaslat (50E-re):** töltés 0…45 °C, kisütés −20…60 °C, 5 °C hiszterézis; a „melegebb”
@@ -36,16 +36,16 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 
 ### 1.2 ⚠️ A túláram-küszöb a cellák tűrése fölött van
 - **Referencia:** Libre Solar alapból OCD = **1C** (320 ms), SCD = 2×OCD (200 µs), töltési OC = 1C.
-- **bms_solo:** OCD **40 A**, SCD **100 A**, töltési OC 8 A.
+- **bms_custom:** OCD **40 A**, SCD **100 A**, töltési OC 8 A.
 - **50E 3P:** max. ~29 A folyamatos (9,8 A × 3). A 40 A tartósan a cellák határa fölött van
   (a pakk „35 A”-es címkéje rövid csúcsra utalhat).
 - **Javaslat:** OCD 30–35 A (a bq OCD-késleltetéssel), SCD 60–70 A. A töltési 8 A rendben van
   (≈0,5C).
 
-### 1.3 Coulomb-számlálás: a bms_solo csak minden 4. mintát használja
+### 1.3 Coulomb-számlálás: a bms_custom csak minden 4. mintát használja
 - **Referenciák:** a bq 250 ms-onként ad új CC-értéket; a Libre Solar a `CC_READY` jelzésre
   olvas, az Arduino-könyvtár szerint „legalább 250 ms-onként hívd, különben rossz a coulomb-számlálás”.
-- **bms_solo:** 1 s-onként egy mintát vesz és ×1 s-mal integrál (alvásban 10 s-onként egyet).
+- **bms_custom:** 1 s-onként egy mintát vesz és ×1 s-mal integrál (alvásban 10 s-onként egyet).
   Egyenletes terhelésnél ez átlagosan jó, de **ütemesen pulzáló terhelésnél** (motorvezérlő,
   gyorsítás–fékezés) a hiba nagy lehet. Az OCV-horgony nyugalomban ezt visszahúzza, de menet
   közben eltérhet.
@@ -55,7 +55,7 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 ### 1.4 Hiba-újrapróbálás: zárlat után túl gyorsan próbál újra
 - **Referenciák:** SCD és OCD törlése **60 s**-onként, XREADY 3 s, OVRD 10 s; UV csak ha a
   legkisebb cella > `uv_reset`, OV csak ha a legnagyobb < `ov_reset`.
-- **bms_solo:** OCD/SCD **10 s** után; UV/OV 10 s után, ha a soft retesz elengedett.
+- **bms_custom:** OCD/SCD **10 s** után; UV/OV 10 s után, ha a soft retesz elengedett.
 - **Kockázat:** tartós zárlatnál 10 s-onként újabb zárlati áramlökés a FET-eken.
 - **Javaslat:** SCD 60 s, OCD 30–60 s; esetleg ismételt trip esetén növekvő várakozás.
 
@@ -63,8 +63,8 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 - **Libre Solar:** 30 perc nyugalom (|I| < 0,1 A), különbség > **10 mV**, legnagyobb cella
   > **3,8 V** (NMC), másodpercenként újraválaszt, nincs BE/KI-szakasz.
 - **HansMaulwurf:** csak a töltés vége felé; ha egy cella eléri a töltés-vég feszültséget, a CHG-t
-  bontja és a többit balanszolja (a bms_solo `chg_max_mv` + `TOPBAL` ugyanezt csinálja).
-- **bms_solo:** 30 perc, különbség > **30 mV**, legnagyobb cella > **3,5 V**, 50 s BE / 10 s KI.
+  bontja és a többit balanszolja (a bms_custom `chg_max_mv` + `TOPBAL` ugyanezt csinálja).
+- **bms_custom:** 30 perc, különbség > **30 mV**, legnagyobb cella > **3,5 V**, 50 s BE / 10 s KI.
 - **Megfontolandó:** közepes töltöttségnél (3,5–3,8 V) az OCV-görbe lapos, ott a
   feszültség-különbség inkább kapacitás-különbséget mutat, mint töltöttség-különbséget. Ilyenkor
   a balanszolás „rossz irányba” is egyenlíthet. A referenciák ezért 3,8 V felett balanszolnak.
@@ -72,22 +72,22 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 
 ### 1.6 OCV→SOC görbe
 - **Libre Solar NMC:** 50% ≈ **3,84 V**, 20% ≈ 3,73 V, 10% ≈ 3,68 V.
-- **bms_solo:** 50% ≈ **3,72 V**, 20% ≈ 3,55 V, 10% ≈ 3,45 V (általános 21700-as görbe).
+- **bms_custom:** 50% ≈ **3,72 V**, 20% ≈ 3,55 V, 10% ≈ 3,45 V (általános 21700-as görbe).
 - A 50E nagy energiasűrűségű cella, a középső feszültsége alacsonyabb a klasszikus NMC-nél →
-  a bms_solo görbéje valószínűleg közelebb van, de **nincs a 50E-re mérve**.
+  a bms_custom görbéje valószínűleg közelebb van, de **nincs a 50E-re mérve**.
 - **Javaslat:** egy lassú (0,2C ≈ 3 A, DL24P) teljes merítés közbeni pihentetett pontokból
   saját görbe; a naplóban az `IMB=`/pillanatkép rekordok ehhez adatot adnak.
 
 ### 1.7 Cellamérés-hihetőség (szakadt balansz-vezeték)
 - **Referenciák:** az Arduino-könyvtár az 500 mV alatti cellát „nem bekötöttnek” veszi; a Libre
   Solarban van `OPEN_WIRE` és `CELL_FAILURE` hibabit (mindkét irányt tiltja).
-- **bms_solo:** a 0 alatti olvasást hagyja ki; egy szakadt érzékelővezeték valószínűtlen
+- **bms_custom:** a 0 alatti olvasást hagyja ki; egy szakadt érzékelővezeték valószínűtlen
   értéket (pl. 0,3 V vagy 4,8 V) adhat, ami UV/OV-t vált ki, de **külön hibaként nem jelenik meg**.
 - **Javaslat:** < 1,0 V vagy > 4,5 V cella → „mérési hiba” kód, mindkét irány tiltva.
 
 ### 1.8 bq belső (chip) hőmérséklet
 - **Libre Solar:** `INT_OVERTEMP` hibabit (mindkét irányt tiltja).
-- **bms_solo:** a TS-csatornák a külső NTC-ket mérik (TEMP_SEL=1), a chip-hőfokot nem.
+- **bms_custom:** a TS-csatornák a külső NTC-ket mérik (TEMP_SEL=1), a chip-hőfokot nem.
   Mivel a töltéskori melegedés nyitott kérdés, a panel-hőfok figyelése hasznos lehet
   (pl. időnként TEMP_SEL=0-val kiolvasni). Alacsony prioritás.
 
@@ -95,7 +95,7 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 
 ## 2. Ahol eltér, de a mi panelunk miatt NEM kell változtatni
 
-| Téma | Referencia | bms_solo | Miért rendben |
+| Téma | Referencia | bms_custom | Miért rendben |
 |---|---|---|---|
 | ALERT-megszakítás | ALERT-IRQ-ra olvas (CC_READY + hibák) | pollozás 1 s / 250 ms | a mi panelunkon az ALERT a GND-re van kötve |
 | I²C cím + CRC | automatikus felismerés (0x08/0x18, CRC be/ki) | fix 0x08, CRC-s írás | a mi bq-nk ismert, igazolt |
@@ -103,7 +103,7 @@ Pakkra (3P): 15 Ah, max. ~29 A folyamatos kisütés, max. ~14,7 A töltés.
 | „Ideális dióda” vezérlés | ha a CHG FET tiltva, de kisütő áram folyik (>0,5 A), a CHG FET-et bekapcsolja, hogy ne a body-diódán menjen; fordítva ugyanígy | nincs | a mi pakkunkon **külön töltő-port** van (C−), a kisütő áram nem megy át a CHG FET-en. **Ellenőrizendő** visszatápláló (regeneratív) fékezésnél a P− porton |
 | 16 bites olvasás | blokkolvasás | HI–LO–HI | a mi bq-nk blokkolvasása hibás (bench-lelet) |
 
-## 3. Ahol a bms_solo többet tud a referenciáknál
+## 3. Ahol a bms_custom többet tud a referenciáknál
 
 - Kétrétegű cellahatár headroommal (FW 4150/3150 mV, bq 4200/2900 mV); a referenciák a
   töltés-határt 4,20 V-ra teszik.

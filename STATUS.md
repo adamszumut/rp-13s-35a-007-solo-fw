@@ -1,12 +1,12 @@
-# bms_solo — állapot (frissítve: 2026-12-23)
+# bms_custom — állapot (frissítve: 2026-12-23)
 
 Önálló (CAN nélküli), alvó 48V BMS firmware az **STM32F072CB**-re (13S, bq76940 AFE), bare-metal,
 HAL nélkül. A `bms_fw` bizonyított moduljaiból portolva; CAN / proto / gyorsulásmérő / DS18B20 kihagyva.
 
-**Build:** `cd bms_solo && make` → `build/bms_solo.hex` (~20,1 KB, 0 warning).
+**Build:** `cd bms_custom && make` → `build/bms_custom.hex` (~20,1 KB, 0 warning).
 **Flash (élő pakk mellett: előbb CH340 KI, ST-Link BE — egyszerre csak egy USB-olvasó):**
 ```
-STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
+STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_custom.hex -v -rst
 ```
 
 ---
@@ -181,7 +181,7 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
   `CPUID = 0x410FC241` (Cortex-M4), `0xE0042000 = 0x10016435` (DEV_ID 0x435, STM32L43x),
   `0x40015800 = 0` (nincs F0-s DBGMCU), `FLASH_CR = 0xC0000000`, `OPTR = 0xFFEFF8AA` (L4-es
   flashvezérlő, RDP 0), 256 KB, bootloader 0x91.
-- A bms_solo (F072-re fordítva: `-mcpu=cortex-m0`, `stm32f072cb.ld`, F0-s RCC-címek) ezen a panelen
+- A bms_custom (F072-re fordítva: `-mcpu=cortex-m0`, `stm32f072cb.ld`, F0-s RCC-címek) ezen a panelen
   fut, és a padi mérések szerint működik (töltés, árammérés, balanszolás, Q15).
 - **Nyitott:** egy valódi L4-en az F0-s órajel-engedélyezés (`RCC_AHBENR`, `0x40021014`) nem létező
   regiszterre írna, a GPIO-k órajel nélkül maradnának. Hogy a FW mégis miért fut, nincs tisztázva
@@ -264,7 +264,7 @@ kihúzás/visszadugás (`MOD=`).
 **Nyitott / hosszabb táv:**
 - [ ] STOP-áram / saját fogyasztás: a pakkon NEM mérjük (user, 2026-12-22: az akkura hegesztett BMS-re
       nem forrasztunk). Ha kell: becslés adatlapokból, vagy mérés a teszt-panelon.
-- [ ] `flashlog_decode.py` bővítése a 39 B-os és a 8 B-os solo-rekordra.
+- [ ] `flashlog_decode.py` bővítése a 39 B-os és a 8 B-os custom-rekordra.
 - [ ] A tanult kapacitás megőrzése újraindulás után (most csak RAM).
 - [ ] A FET-ek source/drain lábkiosztásának fizikai ellenőrzése (nyak1).
 

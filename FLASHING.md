@@ -16,7 +16,7 @@ Hungarian original: [FLASHELES.md](FLASHELES.md). Full firmware documentation: [
 |---|---|
 | ST-Link V2 (genuine or clone) | SWD |
 | STM32CubeProgrammer (CLI: `STM32_Programmer_CLI`) | standalone or as part of STM32CubeCLT |
-| The firmware | `bms_solo.hex` from the GitHub Releases page, or build it yourself (`make`, STM32CubeCLT / arm-none-eabi-gcc) |
+| The firmware | `bms_custom.hex` from the GitHub Releases page, or build it yourself (`make`, STM32CubeCLT / arm-none-eabi-gcc) |
 | **3.3 V** USB–UART adapter (optional) | for the console (§5) |
 
 ## 2. Board connectors
@@ -46,7 +46,7 @@ Pin 1 is the square pad (bottom in the photo). Check: with the pack awake, J2/1�
 J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bus of the bq76940 and the accelerometer). Not needed for flashing.
 
 ### 2.3 Communication connector (next to P+, silkscreen order from top to bottom)
-| Silkscreen | Function | Used by bms_solo? |
+| Silkscreen | Function | Used by bms_custom? |
 |---|---|---|
 | GPS_VCC / GPS_GND | supply of the external module | no |
 | CAN_L ×2 / CAN_H ×2 | CAN bus (factory scooter communication) | no |
@@ -118,13 +118,13 @@ Troubleshooting:
    ```
 4. Write and verify:
    ```
-   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
    ```
 
-## 4. Updating (bms_solo already installed)
+## 4. Updating (bms_custom already installed)
 Only step 4 is needed:
 ```
-STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
 ```
 If you get `Unable to get core ID`, check the wiring and try again.
 

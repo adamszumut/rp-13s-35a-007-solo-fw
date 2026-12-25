@@ -1,4 +1,4 @@
-/* pwr.h — power-manager + alvo mod (Stop) a bms_solo-hoz.
+/* pwr.h — power-manager + alvo mod (Stop) a bms_custom-hoz.
  *
  * PC14 = 5V buck + CAN-izolator engedely (nagyfogyaszto-rail). A kijelzo 5V-rol
  * megy -> ebren a rail BE, alvasban KI. A STM32/bq/SPI-flash a bq REGOUT 3V3-on

@@ -1,4 +1,4 @@
-/* config.c — parameter-tar + belso-flash ping-pong perzisztencia (bms_solo). */
+/* config.c — parameter-tar + belso-flash ping-pong perzisztencia (bms_custom). */
 #include "regs.h"
 #include "flash.h"
 #include "config.h"

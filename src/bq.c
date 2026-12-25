@@ -1,5 +1,5 @@
 /* bq.c — bq76940 driver (I2C1 @ 0x08). Portolva: esp32_bqtest/main/bq_scan.c,
- * bővítve param-alapu OCD/SCD kuszobkel (bms_solo). */
+ * bővítve param-alapu OCD/SCD kuszobkel (bms_custom). */
 #include "i2c.h"
 #include "bq.h"
 #include "sys.h"   /* delay_ms */

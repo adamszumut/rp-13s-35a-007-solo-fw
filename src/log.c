@@ -74,7 +74,7 @@ int log_append(const uint8_t *payload, uint8_t len) {
     }
 
     uint8_t rec[8 + MAX_PL];
-    /* nincs ido-szinkron (solo: nincs ESP) -> ebren toltott mp a boot ota */
+    /* nincs ido-szinkron (custom: nincs ESP) -> ebren toltott mp a boot ota */
     uint32_t ts = time_valid() ? time_now_unix() : uptime_s();   /* boot ota, alvassal egyutt */
     rec[0] = 0xAA; rec[1] = 0x55;
     rec[2] = (uint8_t)ts; rec[3] = (uint8_t)(ts >> 8);

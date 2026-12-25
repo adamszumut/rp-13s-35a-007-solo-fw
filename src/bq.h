@@ -3,7 +3,7 @@
  * Cellaterkep 13S: VC9 es VC14 rovid -> {VC1..8, VC10..13, VC15}.
  * FET-hajtas: a bq SYS_CTRL2.DSG_ON/CHG_ON kozvetlenul nyitja a FET-et.
  *
- * bms_solo: a bms_fw/src/bq.c-bol, kibovitve param-alapu OCD/SCD kuszobokkel
+ * bms_custom: a bms_fw/src/bq.c-bol, kibovitve param-alapu OCD/SCD kuszobokkel
  * (bq769x0 datasheet kodtabla + konfiguralhato shunt). */
 #ifndef BQ_H
 #define BQ_H

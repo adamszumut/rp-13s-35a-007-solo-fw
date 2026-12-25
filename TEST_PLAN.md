@@ -1,4 +1,4 @@
-# bms_solo — bench test plan
+# bms_custom — bench test plan
 
 No soldering needed. Tools: 3.3 V UART adapter, electronic load (e.g. DL24P), a bench supply used as the
 charger (with current limit), a multimeter. Hungarian version: [TESZTTERV.md](TESZTTERV.md).

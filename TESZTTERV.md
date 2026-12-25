@@ -1,4 +1,4 @@
-# bms_solo — padi tesztterv
+# bms_custom — padi tesztterv
 
 Forrasztás nélkül, a szokásos eszközökkel: UART-adapter (3,3 V), elektronikus terhelés (pl. DL24P),
 labortáp töltőként (áramkorláttal), multiméter. Angol változat: [TEST_PLAN.md](TEST_PLAN.md).

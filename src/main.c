@@ -1,4 +1,4 @@
-/* main.c — bms_solo: onallo (CAN nelkuli) 48V BMS firmware.
+/* main.c — bms_custom: onallo (CAN nelkuli) 48V BMS firmware.
  *
  * Funkciok (user, 2026-12-20/21):
  *  - KISÜTÉS + TÖLTÉS ENGEDÉLYEZÉSE iranyonkent (bq SYS_CTRL2 DSG_ON / CHG_ON):

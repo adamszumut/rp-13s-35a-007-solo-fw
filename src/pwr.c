@@ -1,4 +1,4 @@
-/* pwr.c — power-manager + Stop mod (EXTI + RTC/LSI) a bms_solo-hoz. */
+/* pwr.c — power-manager + Stop mod (EXTI + RTC/LSI) a bms_custom-hoz. */
 #include "regs.h"
 #include "pwr.h"
 #include "sys.h"

@@ -1,4 +1,4 @@
-# bms_solo — firmware-dokumentáció
+# bms_custom — firmware-dokumentáció
 
 Önálló (CAN nélküli), alvó BMS-firmware az **RP-13S-35A-007 V1.1** 48 V-os BMS-panelhez
 (STM32F072CB-re fordítva + TI bq76940 analóg front-end). Bare-metal C, HAL nélkül. A tok felirata
@@ -30,7 +30,7 @@ fut — lásd [STATUS.md](STATUS.md) §3.5.
 | PB15 | touch-IC tápja | mindig BE |
 | PF1 / PB0 / PB8 | RGB-LED zöld / kék / piros (aktív alacsony) | az 5 V-railről |
 | PC15 | Load_DEC (aktív alacsony) | ébresztő |
-| PB9 | „power present” (CAN-oldal, GND-re húzva) | ébresztő; a bms_solo nem használja érdemben |
+| PB9 | „power present” (CAN-oldal, GND-re húzva) | ébresztő; a bms_custom nem használja érdemben |
 | PA8 | Q15 (töltő-port visszatáplálás-védő FET) | áramfüggően kapcsol (§4.4) |
 
 - A **3,3 V-ot a bq76940 REGOUT adja** a cellafüzérről: az MCU nem tudja kikapcsolni a saját
@@ -389,9 +389,9 @@ A konzol csak olvas, ezért a paraméterek jelenleg újrafordítással módosít
 
 ## 12. Fordítás és flashelés
 ```
-cd bms_solo
-make                      # CubeCLT arm-none-eabi-gcc → build/bms_solo.hex
-STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_solo.hex -v -rst
+cd bms_custom
+make                      # CubeCLT arm-none-eabi-gcc → build/bms_custom.hex
+STM32_Programmer_CLI -c port=SWD mode=UR -w build/bms_custom.hex -v -rst
 ```
 - Az első flash előtt az eredeti MCU RDP-feloldása (`-ob RDP=0xAA`) **véglegesen törli a gyári FW-t**.
 - A bq-blokk verzióváltásakor (most v5) az első boot felülírja a 0. szektort az új alapértékekkel.

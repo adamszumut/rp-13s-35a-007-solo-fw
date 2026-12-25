@@ -1,4 +1,4 @@
-# bms_solo — 48V BMS onallo (CAN nelkuli, alvo) firmware (STM32F072CB, HAL nelkul)
+# bms_custom — 48V BMS onallo (CAN nelkuli, alvo) firmware (STM32F072CB, HAL nelkul)
 # Build (PowerShell):  & "C:\ST\STM32CubeCLT_1.23.0\Make\bin\make.exe"
 # vagy Git Bash-bol, ha a CLT bin a PATH-on van:  make
 
@@ -17,7 +17,7 @@ SIZE    := $(GCCBIN)/arm-none-eabi-size
 endif
 PROG    ?= $(CLT)/STM32CubeProgrammer/bin/STM32_Programmer_CLI
 
-TARGET  := bms_solo
+TARGET  := bms_custom
 BUILD   := build
 LD      := stm32f072cb.ld
 SRC     := src/startup.c src/sys.c src/flash.c src/config.c src/pwr.c src/i2c.c \

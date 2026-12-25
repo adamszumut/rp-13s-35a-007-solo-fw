@@ -1,5 +1,5 @@
 /* fault.c — hiba-kiertekeles a bq allapotabol + sajat (soft) kuszobokbol.
- * A homfok a bq TS1-rol jon (soc.c), nem DS18B20-rol (bms_solo: nincs 1-Wire).
+ * A homfok a bq TS1-rol jon (soc.c), nem DS18B20-rol (bms_custom: nincs 1-Wire).
  * A cella OV/UV es a toltesi aram-hatar a SPI-flash eleji bq-parameter blokkbol jon
  * (bqparam.h). A FET-engedely IRANYONKENT dol el (fault_dsg_ok / fault_chg_ok):
  * UV-nal a TOLTES maradhat (kulonben a lemerult akku nem lenne tolthető), OV-nal

@@ -14,7 +14,7 @@
 |---|---|
 | ST-Link V2 (eredeti vagy klón) | SWD |
 | STM32CubeProgrammer (CLI: `STM32_Programmer_CLI`) | önállóan vagy az STM32CubeCLT része |
-| A firmware | `bms_solo.hex` a GitHub Release-ből, vagy saját fordítás (`make`, STM32CubeCLT / arm-none-eabi-gcc) |
+| A firmware | `bms_custom.hex` a GitHub Release-ből, vagy saját fordítás (`make`, STM32CubeCLT / arm-none-eabi-gcc) |
 | USB–UART adapter, **3,3 V-os** (opcionális) | a konzolhoz (§5) |
 
 ## 2. A panel csatlakozói
@@ -44,7 +44,7 @@ Az 1-es láb a négyzetes pad (a fotón alul). Ellenőrzés: ébren lévő akkun
 J1/1 = SDA, J1/2 = SCL, J1/3 = GND (bq76940 + gyorsulásmérő busza). A felíráshoz nem kell.
 
 ### 2.3 Kommunikációs csatlakozó (a P+ mellett, szitázás szerint fentről lefelé)
-| Szitázás | Szerep | A bms_solo használja? |
+| Szitázás | Szerep | A bms_custom használja? |
 |---|---|---|
 | GPS_VCC / GPS_GND | külső modul tápja | nem |
 | CAN_L ×2 / CAN_H ×2 | CAN-busz (gyári roller-kommunikáció) | nem |
@@ -114,13 +114,13 @@ Hibakeresés:
    ```
 4. Felírás és ellenőrzés:
    ```
-   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
    ```
 
-## 4. Frissítés (már a bms_solo fut rajta)
+## 4. Frissítés (már a bms_custom fut rajta)
 Csak a 4. lépés kell:
 ```
-STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
 ```
 Ha `Unable to get core ID` hibát kapsz, ellenőrizd a vezetékeket, és próbáld újra.
 

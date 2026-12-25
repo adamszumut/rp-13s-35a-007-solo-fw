@@ -73,7 +73,7 @@ why it works on an L4 is **not yet explained** (see [STATUS.md](STATUS.md) §3.5
 Check before connecting: with the pack awake, J2/1 to J2/2 measures **~3.3 V**. On a board installed
 in the pack, never connect the ST-Link's 3.3 V or 5 V output to J2.
 
-1. Download `bms_solo.hex` from [Releases](../../releases) (or build with `make`) and install
+1. Download `bms_custom.hex` from [Releases](../../releases) (or build with `make`) and install
    STM32CubeProgrammer (`STM32_Programmer_CLI`).
 2. With a live pack, only one USB device on the PC at a time: unplug the USB–UART adapter.
 3. Wake the pack (touch the display) and connect GND, NRST, SWCLK, SWDIO.
@@ -87,7 +87,7 @@ in the pack, never connect the ST-Link's 3.3 V or 5 V output to J2.
    ```
 6. Write and verify:
    ```
-   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
    ```
 7. Unplug the ST-Link and remove the wires.
 
@@ -177,7 +177,7 @@ Ellenőrzés bekötés előtt: ébren lévő akkunál a J2/1 és a J2/2 között
 Akkura szerelt panelen az ST-Link 3,3 V-os és 5 V-os kimenetét ne kösd rá a J2-re.
 
 #### Lépések
-1. Töltsd le a `bms_solo.hex`-et a [Releases](../../releases) oldalról (vagy fordítsd: `make`),
+1. Töltsd le a `bms_custom.hex`-et a [Releases](../../releases) oldalról (vagy fordítsd: `make`),
    és telepítsd az STM32CubeProgrammert (`STM32_Programmer_CLI`).
 2. Élő akku mellett egyszerre csak egy USB-eszköz legyen a PC-n: húzd ki az USB–UART adaptert.
 3. Ébreszd fel az akkut (érintsd meg a kijelzőt), és kösd be a GND, NRST, SWCLK, SWDIO vezetéket.
@@ -191,7 +191,7 @@ Akkura szerelt panelen az ST-Link 3,3 V-os és 5 V-os kimenetét ne kösd rá a 
    ```
 6. Felírás és ellenőrzés:
    ```
-   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_solo.hex -v -rst
+   STM32_Programmer_CLI -c port=SWD mode=UR -w bms_custom.hex -v -rst
    ```
 7. Húzd ki az ST-Linket, és vedd le a vezetékeket.
 
@@ -200,7 +200,7 @@ Részletesen (többi csatlakozó, UART-konzol, ellenőrzés): [FLASHELES.md](FLA
 ### Fordítás
 STM32CubeCLT (arm-none-eabi-gcc + make):
 ```
-make                       # -> build/bms_solo.hex
+make                       # -> build/bms_custom.hex
 make CLT=/path/to/STM32CubeCLT   # ha máshol van telepítve
 ```
 

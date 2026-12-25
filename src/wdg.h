@@ -1,4 +1,4 @@
-/* wdg.h — fuggetlen watchdog (IWDG, LSI ~40 kHz) a bms_solo-hoz.
+/* wdg.h — fuggetlen watchdog (IWDG, LSI ~40 kHz) a bms_custom-hoz.
  *
  * Idotullepes: /256 eloosztas, RLR=4095 -> ~26 s (az LSI 30..50 kHz szorasa miatt
  * 21..35 s). Ha a FW ennyi ideig nem frissit (beragadt I2C/SPI/vegtelen ciklus),

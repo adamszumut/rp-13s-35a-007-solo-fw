@@ -1,4 +1,4 @@
-/* flasher.js — bms_solo web flasher (ST-Link/V2 via WebUSB)
+/* flasher.js — bms_custom web flasher (ST-Link/V2 via WebUSB)
  *
  * The RP-13S-35A-007 boards carry an MCU marked STM32L431CCT6. Depending on the
  * board it identifies over SWD either as STM32F07x (DEV_ID 0x448, Cortex-M0) or
@@ -30,7 +30,7 @@ const SRAM = 0x20000000;
 const STUB_ADDR = SRAM;            // stub code
 const BUF_ADDR = SRAM + 256;       // data buffer (max 1024 B)
 const BLOCK = 1024;
-const CFG_PAGES_START = 0x0801f000; // bms_solo internal config pages: never touched
+const CFG_PAGES_START = 0x0801f000; // bms_custom internal config pages: never touched
 const KEY1 = 0x45670123, KEY2 = 0xcdef89ab;
 
 // ---- STM32F0 (DEV_ID 0x448) ---------------------------------------------

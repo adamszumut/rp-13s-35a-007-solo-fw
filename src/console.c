@@ -19,7 +19,7 @@ static void put_i(long v) { if (v < 0) { uart_putc('-'); v = -v; } uart_u32((uin
 static void nl(void) { uart_puts("\r\n"); }
 
 static void help(void) {
-    uart_puts("bms_solo console (read-only): h help | s status | p parameters | "
+    uart_puts("bms_custom console (read-only): h help | s status | p parameters | "
               "l dump log | c status line on/off | g display-module probe\r\n");
 }
 
@@ -29,7 +29,7 @@ void con_tick_1s(void) {
         s_hi_cnt = hi ? s_hi_cnt + 1 : 0;
         if (s_hi_cnt >= 2) {                         /* adapter rakotve */
             uart_enable(1); s_lo_cnt = 0;
-            uart_puts("\r\n=== bms_solo UART (adapter detected) ===\r\n");
+            uart_puts("\r\n=== bms_custom UART (adapter detected) ===\r\n");
             help();
         }
     } else {
